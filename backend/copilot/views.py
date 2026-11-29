@@ -280,3 +280,62 @@ class CopilotViewSet(viewsets.ViewSet):
         )
 
         return Response(draft, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=["post"], url_path="send-draft")
+    def send_draft(self, request):
+        """
+        Send a drafted message directly to the developer for a given application.
+        Payload: { application_id, subject, body }
+        """
+        err = self._company_only(request)
+        if err:
+            return err
+
+        app_id = request.data.get("application_id")
+        subject = (request.data.get("subject") or "").strip()
+        body = (request.data.get("body") or "").strip()
+
+        if not app_id:
+            return Response({"detail": "application_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not body:
+            return Response({"detail": "Message body is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            app = Application.objects.select_related("developer", "job").get(
+                pk=app_id, job__company=request.user
+            )
+        except Application.DoesNotExist:
+            return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        developer = app.developer
+        sender = request.user
+
+        from accounts.models import DirectMessage
+        from accounts.activity import log_activity
+
+        message_obj = DirectMessage.objects.create(
+            sender=sender,
+            recipient=developer,
+            subject=subject,
+            body=body,
+        )
+
+        log_activity(
+            developer,
+            category="security",
+            action="direct_message_received",
+            message=f'New message from {sender.username}: "{(subject or body)[:40]}"',
+            metadata={
+                "sender_id": sender.id,
+                "sender_username": sender.username,
+                "message_id": message_obj.id,
+            },
+        )
+
+        return Response(
+            {
+                "detail": f"Message sent to {developer.username}.",
+                "message_id": message_obj.id,
+            },
+            status=status.HTTP_201_CREATED,
+        )
