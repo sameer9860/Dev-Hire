@@ -137,6 +137,29 @@ export function useInterviewQuestions() {
   });
 }
 
+// ── Send Draft Message Hook ───────────────────────────────────────────────────
+
+export interface SendDraftResult {
+  detail: string;
+  message_id: number;
+}
+
+export function useSendDraftMessage() {
+  return useMutation<
+    SendDraftResult,
+    Error,
+    { application_id: number; subject: string; body: string }
+  >({
+    mutationFn: async (payload) => {
+      const { data } = await api.post('/copilot/send-draft/', payload);
+      return data;
+    },
+    onError: (error: any) => {
+      toast.error(error.response?.data?.detail || 'Failed to send message.');
+    },
+  });
+}
+
 // ── Draft Message Hook ────────────────────────────────────────────────────────
 
 export function useDraftMessage() {
