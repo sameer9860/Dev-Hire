@@ -54,7 +54,7 @@ class TestCopilotSearchAPI:
         assert res.status_code == status.HTTP_403_FORBIDDEN
 
     def test_company_compare_interview_summary_and_draft(
-        self, auth_company_client, sample_job, developer_user, django_user_model
+        self, auth_company_client, auth_dev_client, sample_job, developer_user, django_user_model
     ):
         developer_user.skills = ["Python", "Django"]
         developer_user.projects = [{"title": "DevHire", "description": None}]
@@ -129,4 +129,39 @@ class TestCopilotSearchAPI:
             assert draft_res.data["subject"]
             assert draft_res.data["body"]
             assert draft_res.data["message_type"] == msg_type
+
+        # 5. Send Draft — creates a DirectMessage to the developer
+        from accounts.models import DirectMessage
+
+        send_res = auth_company_client.post(
+            "/api/copilot/send-draft/",
+            {
+                "application_id": app1.id,
+                "subject": "Interview Invitation",
+                "body": "We would like to invite you for an interview.",
+            },
+            format="json",
+        )
+        assert send_res.status_code == status.HTTP_201_CREATED
+        assert "message_id" in send_res.data
+        assert DirectMessage.objects.filter(pk=send_res.data["message_id"]).exists()
+        dm = DirectMessage.objects.get(pk=send_res.data["message_id"])
+        assert dm.recipient == developer_user
+        assert dm.subject == "Interview Invitation"
+
+        # Send without body → 400
+        bad_res = auth_company_client.post(
+            "/api/copilot/send-draft/",
+            {"application_id": app1.id, "subject": "Hi", "body": ""},
+            format="json",
+        )
+        assert bad_res.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Developer cannot use send-draft
+        dev_send_res = auth_dev_client.post(
+            "/api/copilot/send-draft/",
+            {"application_id": app1.id, "subject": "Hi", "body": "Test"},
+            format="json",
+        )
+        assert dev_send_res.status_code == status.HTTP_403_FORBIDDEN
 
