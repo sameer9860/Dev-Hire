@@ -7,6 +7,7 @@ import {
   useCopilotCompare,
   useInterviewQuestions,
   useDraftMessage,
+  useSendDraftMessage,
   CandidateResult,
   SearchResult,
   CandidateSummary,
@@ -36,6 +37,7 @@ import {
   ArrowRight,
   X,
   BarChart3,
+  Send,
 } from 'lucide-react';
 import { UserAvatar } from '@/components/UserAvatar';
 import { toast } from 'sonner';
@@ -683,7 +685,9 @@ function MessageTab() {
   const [msgType, setMsgType] = useState('interview_invite');
   const [extraDetails, setExtraDetails] = useState('');
   const [result, setResult] = useState<DraftMessageResult | null>(null);
+  const [sent, setSent] = useState(false);
   const draftMutation = useDraftMessage();
+  const sendMutation = useSendDraftMessage();
 
   const handleDraft = async () => {
     const id = parseInt(appId, 10);
@@ -691,10 +695,24 @@ function MessageTab() {
       toast.error('Enter a valid Application ID.');
       return;
     }
+    setSent(false);
     const data = await draftMutation
       .mutateAsync({ application_id: id, message_type: msgType, extra_details: extraDetails })
       .catch(() => null);
     if (data) setResult(data);
+  };
+
+  const handleSend = async () => {
+    if (!result) return;
+    const id = parseInt(appId, 10);
+    if (!id) return;
+    const res = await sendMutation
+      .mutateAsync({ application_id: id, subject: result.subject, body: result.body })
+      .catch(() => null);
+    if (res) {
+      setSent(true);
+      toast.success('Message sent to the candidate!');
+    }
   };
 
   return (
@@ -769,6 +787,24 @@ function MessageTab() {
                 </span>
               )}
               <CopyButton text={`Subject: ${result.subject}\n\n${result.body}`} />
+              <button
+                onClick={handleSend}
+                disabled={sendMutation.isPending || sent}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  sent
+                    ? 'bg-green-100 text-green-700 cursor-default'
+                    : 'bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60'
+                }`}
+              >
+                {sendMutation.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : sent ? (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                {sent ? 'Sent!' : 'Send to Candidate'}
+              </button>
             </div>
           </div>
 
