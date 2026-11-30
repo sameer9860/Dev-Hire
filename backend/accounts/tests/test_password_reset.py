@@ -100,6 +100,40 @@ def test_password_reset_legacy_link_confirm(client, settings):
 
 
 @pytest.mark.django_db
+def test_password_reset_rejects_same_as_old_password(client, settings):
+    settings.EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
+    old_password = 'OldPass123!'
+    user = User.objects.create_user(username='samepass', email='same@example.com', password=old_password)
+
+    resp = client.post('/api/auth/password-reset/', {'email': 'same@example.com'}, content_type='application/json')
+    assert resp.status_code == 200
+    otp_code = re.search(r'\b\d{6}\b', mail.outbox[-1].body).group(0)
+
+    resp_verify = client.post(
+        '/api/auth/password-reset-verify-otp/',
+        {'email': 'same@example.com', 'otp': otp_code},
+        content_type='application/json',
+    )
+    assert resp_verify.status_code == 200
+    reset_token = resp_verify.json().get('reset_token')
+
+    resp_confirm = client.post(
+        '/api/auth/password-reset-confirm/',
+        {
+            'email': 'same@example.com',
+            'reset_token': reset_token,
+            'new_password': old_password,
+            'new_password2': old_password,
+        },
+        content_type='application/json',
+    )
+    assert resp_confirm.status_code == 400
+    assert 'same as your current password' in str(resp_confirm.json().get('new_password')).lower()
+    user.refresh_from_db()
+    assert user.check_password(old_password)
+
+
+@pytest.mark.django_db
 def test_password_reset_rate_limit(client, settings):
     settings.EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
     settings.PASSWORD_RESET_REQUEST_LIMIT = 2
