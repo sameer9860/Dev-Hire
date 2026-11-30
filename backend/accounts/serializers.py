@@ -409,6 +409,11 @@ class ChangePasswordSerializer(serializers.Serializer):
         # pyrefly: ignore [missing-import]
         from django.core.exceptions import ValidationError as DjangoValidationError
         user = self.context['request'].user
+        if user.check_password(data['new_password']):
+            raise serializers.ValidationError({
+                'new_password': 'New password cannot be the same as your current password.',
+            })
+
         try:
             validate_strong_password(data['new_password'], username=user.username)
         except DjangoValidationError as exc:
