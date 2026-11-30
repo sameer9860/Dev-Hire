@@ -214,6 +214,13 @@ export function createChangePasswordSchema(username: string) {
       new_password2: z.string().regex(/^\S*$/, noSpaceMsg('Password')).regex(/^$|^[\x21-\x7E]+$/, PASSWORD_CHARSET_ERROR),
     })
     .superRefine((data, ctx) => {
+      if (data.current_password && data.new_password === data.current_password) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'New password cannot be the same as your current password',
+          path: ['new_password'],
+        });
+      }
       const pwd = strongPasswordSchema(username).safeParse(data.new_password);
       if (!pwd.success) {
         for (const issue of pwd.error.issues) {
