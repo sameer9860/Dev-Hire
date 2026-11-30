@@ -172,6 +172,15 @@ class TestAuthenticationAPI:
         }, format="json")
         assert response.status_code == status.HTTP_400_BAD_REQUEST
 
+    def test_change_password_rejects_same_as_current(self, auth_dev_client):
+        response = auth_dev_client.post("/api/auth/change-password/", {
+            "current_password": "securepass123",
+            "new_password": "securepass123",
+            "new_password2": "securepass123",
+        }, format="json")
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "same as your current password" in str(response.data["new_password"]).lower()
+
     def test_change_password_rejects_weak_password(self, auth_dev_client):
         response = auth_dev_client.post("/api/auth/change-password/", {
             "current_password": "securepass123",
