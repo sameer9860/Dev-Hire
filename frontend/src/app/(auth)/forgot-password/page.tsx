@@ -471,8 +471,13 @@ export default function ForgotPasswordPage() {
 
                 {confirmMutation.isError && (
                   <div className="bg-red-50 border border-red-100 rounded-xl p-3 text-xs text-red-600 font-medium">
-                    {(confirmMutation.error as any)?.response?.data?.detail ||
-                      'Failed to reset password. Please try again.'}
+                    {(() => {
+                      const data = (confirmMutation.error as any)?.response?.data;
+                      const fieldError = data?.new_password;
+                      if (Array.isArray(fieldError)) return fieldError.join(' ');
+                      if (typeof fieldError === 'string') return fieldError;
+                      return data?.detail || 'Failed to reset password. Please try again.';
+                    })()}
                   </div>
                 )}
 
