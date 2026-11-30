@@ -419,7 +419,13 @@ export function usePasswordResetConfirm() {
       router.push('/login');
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.detail || 'Failed to reset password.';
+      const data = error.response?.data;
+      const fieldError = data?.new_password;
+      const msg = Array.isArray(fieldError)
+        ? fieldError.join(' ')
+        : typeof fieldError === 'string'
+          ? fieldError
+          : data?.detail || 'Failed to reset password.';
       toast.error(msg);
     },
   });
