@@ -168,7 +168,13 @@ function ResetPasswordForm() {
 
         {confirm.isError && (
           <div className="bg-red-50 border border-red-100 rounded-xl p-3 text-xs text-red-600 font-medium">
-            {(confirm.error as any)?.response?.data?.detail || 'Failed to reset password. The link may have expired.'}
+            {(() => {
+              const data = (confirm.error as any)?.response?.data;
+              const fieldError = data?.new_password;
+              if (Array.isArray(fieldError)) return fieldError.join(' ');
+              if (typeof fieldError === 'string') return fieldError;
+              return data?.detail || 'Failed to reset password. The link may have expired.';
+            })()}
           </div>
         )}
 
