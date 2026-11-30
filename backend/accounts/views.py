@@ -1144,6 +1144,7 @@ class PasswordResetConfirmView(APIView):
         new_password = serializer.validated_data.get('new_password')
 
         user = None
+        verified_key = None
 
         # Method 1: OTP Verified Token (Email + Reset Token)
         if email and reset_token:
@@ -1155,8 +1156,6 @@ class PasswordResetConfirmView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             user = User.objects.filter(pk=verified_data.get('user_id')).first()
-            if user:
-                cache.delete(verified_key)
 
         # Method 2: Legacy UID + Token direct link
         elif uid and token:
@@ -1171,6 +1170,15 @@ class PasswordResetConfirmView(APIView):
 
         if not user:
             return Response({'detail': 'User not found or session invalid.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if user.check_password(new_password):
+            return Response(
+                {'new_password': ['New password cannot be the same as your current password.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if verified_key:
+            cache.delete(verified_key)
 
         user.set_password(new_password)
         user.save()
