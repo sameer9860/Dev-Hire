@@ -161,7 +161,7 @@ function JobsContent() {
 
   // Master-detail selection state for large screens
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
-  const jobCardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const jobCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
 
   const currentIndex = jobs.findIndex((j) => j.id === selectedJobId);
 
@@ -291,9 +291,9 @@ function JobsContent() {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Left: list (desktop) or grid (mobile) */}
-          <div className="col-span-1">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-4">
+          {/* Left: compact job list (desktop) or cards (mobile) */}
+          <div className="col-span-1 lg:sticky lg:top-20">
             {/* Desktop master-detail list with Up/Down Slider Navigator */}
             <div className="hidden lg:block space-y-3">
               {activeLoading && (
@@ -345,17 +345,31 @@ function JobsContent() {
               )}
 
               {!activeLoading && (
-                <div className="space-y-3 max-h-[calc(100vh-230px)] overflow-y-auto pr-1 scroll-smooth">
-                  {jobs.map((job, index) => (
-                    <div
-                      key={job.id}
-                      ref={(el) => { jobCardRefs.current[job.id] = el; }}
-                      onClick={() => setSelectedJobId(job.id)}
-                      className={`cursor-pointer transition-all ${selectedJobId === job.id ? 'ring-2 ring-blue-500 rounded-2xl shadow-sm' : ''}`}
-                    >
-                      <JobCard job={job} index={index} />
-                    </div>
-                  ))}
+                <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-1 scroll-smooth">
+                  {jobs.map((job) => {
+                    const selected = selectedJobId === job.id;
+                    const companyName = job.company?.company_name || job.company?.username || 'Company';
+                    return (
+                      <button
+                        key={job.id}
+                        type="button"
+                        ref={(el) => { jobCardRefs.current[job.id] = el; }}
+                        onClick={() => setSelectedJobId(job.id)}
+                        className={[
+                          'w-full rounded-xl border px-3 py-2.5 text-left transition',
+                          selected
+                            ? 'border-blue-500 bg-blue-50 shadow-sm'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50',
+                        ].join(' ')}
+                      >
+                        <p className="truncate text-sm font-semibold text-zinc-900">{job.title}</p>
+                        <p className="mt-0.5 truncate text-xs text-zinc-500">
+                          {companyName}
+                          {job.location ? ` · ${job.location}` : ''}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -393,7 +407,7 @@ function JobsContent() {
 
           {/* Right: Details (desktop) or below content (mobile) */}
           <div className="col-span-1 lg:col-span-3">
-            <div className="mb-6 flex justify-between items-center">
+            <div className="mb-6 flex justify-between items-center lg:hidden">
               <h2 className="text-lg font-bold text-gray-900">
                 {activeLoading ? 'Searching...' : `${activeCount} Job${activeCount === 1 ? '' : 's'}${showRecommendedOnly ? ' · Recommended For You' : ''}`}
               </h2>
