@@ -90,12 +90,14 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
     : null;
 
   /* ───── Page ───── */
+  const embedded = showFullPageLink;
   return (
-    <div className="min-h-screen bg-slate-50/30 pb-16">
+    <div className={embedded ? 'bg-transparent pb-8' : 'min-h-screen bg-slate-50/30 pb-16'}>
       {/* Minimal clean header */}
-      <header className="border-b border-slate-100 bg-white py-8">
-        <div className="container mx-auto px-4 max-w-5xl">
-          {/* Breadcrumb */}
+      <header className={embedded ? 'border-b border-slate-100 bg-white py-6 rounded-2xl' : 'border-b border-slate-100 bg-white py-8'}>
+        <div className={embedded ? 'px-5' : 'container mx-auto px-4 max-w-5xl'}>
+          {/* Breadcrumb — full page only; the split view already is the jobs list */}
+          {!embedded && (
           <nav className="flex items-center gap-2 text-slate-400 text-xs md:text-sm mb-6">
             <button onClick={() => router.back()} className="hover:text-slate-800 transition-colors flex items-center">
               ← Back
@@ -105,6 +107,7 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
             <span className="opacity-40">/</span>
             <span className="text-slate-700 font-medium truncate max-w-[200px]">{job.title}</span>
           </nav>
+          )}
 
           {/* Title block */}
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
@@ -200,7 +203,7 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
       </header>
 
       {/* Main body */}
-      <main className="container mx-auto px-4 py-10 max-w-5xl">
+      <main className={embedded ? 'px-0 py-6' : 'container mx-auto px-4 py-10 max-w-5xl'}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left: description & details */}
           <div className="lg:col-span-2 space-y-6">
