@@ -34,7 +34,7 @@ export function isCompanyEmail(email: string) {
 }
 
 export const PASSWORD_RULES_HELP =
-  'Min 8 chars, with uppercase, lowercase, number, and special character. Letters, numbers, and special characters only — no spaces or emojis. Cannot include your username.';
+  'Min 8 chars, with uppercase, lowercase, number, and special character. Letters, numbers, and special characters only  no spaces or emojis. Cannot include your username.';
 
 export const PASSWORD_CHARSET_ERROR =
   'Only uppercase, lowercase, numbers, and special characters are allowed.';
