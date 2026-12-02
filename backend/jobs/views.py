@@ -41,8 +41,6 @@ class JobViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         qs = Job.objects.select_related('company')
-        if user.is_authenticated and getattr(user, 'role', '') == 'admin':
-            return qs
         if self.action == 'list':
             today = timezone.localdate()
             return (
@@ -50,6 +48,8 @@ class JobViewSet(viewsets.ModelViewSet):
                 .exclude(moderation_status='rejected')
                 .filter(Q(deadline__isnull=True) | Q(deadline__gte=today))
             )
+        if user.is_authenticated and getattr(user, 'role', '') == 'admin':
+            return qs
         if user.is_authenticated and getattr(user, 'role', '') == 'company':
             return qs.filter(Q(company=user) | (Q(is_active=True) & ~Q(moderation_status='rejected')))
         return qs.filter(is_active=True).exclude(moderation_status='rejected')
