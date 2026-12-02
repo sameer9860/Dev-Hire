@@ -113,6 +113,59 @@ class TestJobsAPI:
         my_items = my_jobs_res.data["results"] if isinstance(my_jobs_res.data, dict) and "results" in my_jobs_res.data else my_jobs_res.data
         my_titles = [item["title"] for item in my_items]
         assert expired_job.title in my_titles
+
+    def test_admin_find_opportunities_list_also_excludes_closed_jobs(
+        self, api_client, django_user_model, company_user
+    ):
+        from datetime import timedelta
+        from django.utils import timezone
+        from rest_framework.test import APIClient
+
+        today = timezone.localdate()
+        expired_job = Job.objects.create(
+            company=company_user,
+            title="Admin Hidden Expired Job",
+            description="Past deadline",
+            requirements="Python",
+            location="Remote",
+            deadline=today - timedelta(days=2),
+            is_active=True,
+        )
+        inactive_job = Job.objects.create(
+            company=company_user,
+            title="Admin Hidden Inactive Job",
+            description="Closed manually",
+            requirements="Python",
+            location="Remote",
+            is_active=False,
+        )
+        open_job = Job.objects.create(
+            company=company_user,
+            title="Admin Visible Open Job",
+            description="Still open",
+            requirements="Python",
+            location="Remote",
+            deadline=today + timedelta(days=3),
+            is_active=True,
+        )
+
+        admin_user = django_user_model.objects.create_user(
+            username="admin_jobs_test",
+            email="admin_jobs@test.com",
+            password="Password123!",
+            role="admin",
+            is_staff=True,
+        )
+        admin_client = APIClient()
+        admin_client.force_authenticate(user=admin_user)
+
+        res = admin_client.get("/api/jobs/")
+        assert res.status_code == status.HTTP_200_OK
+        items = res.data["results"] if isinstance(res.data, dict) and "results" in res.data else res.data
+        titles = [item["title"] for item in items]
+        assert expired_job.title not in titles
+        assert inactive_job.title not in titles
+        assert open_job.title in titles
             
     def test_developer_cannot_view_company_own_jobs(self, auth_dev_client, sample_job):
         response = auth_dev_client.get("/api/jobs/my_jobs/")
