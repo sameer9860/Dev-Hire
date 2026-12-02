@@ -6,12 +6,20 @@ interface JobCardProps {
   index?: number;
 }
 
+function parseDeadlineEndOfDay(deadline: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(deadline);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999);
+  }
+  const d = new Date(deadline);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}
+
 function getDaysLeft(deadline?: string | null, createdAt?: string | null): string {
   if (deadline) {
-    const deadlineDate = new Date(deadline);
+    const deadlineDate = parseDeadlineEndOfDay(deadline);
     const now = new Date();
-    // Normalize to end of deadline day
-    deadlineDate.setHours(23, 59, 59, 999);
     const diffTime = deadlineDate.getTime() - now.getTime();
     if (diffTime < 0) return 'Closed';
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
