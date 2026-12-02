@@ -12,10 +12,21 @@ import { JobDetailSkeleton } from '@/components/jobs/JobDetailSkeleton';
 import { JobsPageSkeleton } from '@/components/jobs/JobsPageSkeleton';
 import { JobFiltersPanel } from '@/components/jobs/JobFilters';
 import { Pagination } from '@/components/jobs/Pagination';
-import type { JobFilters, JobType, ExperienceLevel } from '@/types/api';
+import type { Job, JobFilters, JobType, ExperienceLevel, PersonalizedJobRecommendation } from '@/types/api';
 import { Search, SlidersHorizontal, RefreshCw, X, ChevronUp, ChevronDown, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+
+function isJobOpen(job: Job | PersonalizedJobRecommendation): boolean {
+  if ('is_active' in job && job.is_active === false) return false;
+  if (!job.deadline) return true;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(job.deadline);
+  const endOfDeadline = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 23, 59, 59, 999)
+    : new Date(job.deadline);
+  if (!match) endOfDeadline.setHours(23, 59, 59, 999);
+  return endOfDeadline.getTime() >= Date.now();
+}
 
 function JobsContent() {
   const router = useRouter();
@@ -152,16 +163,17 @@ function JobsContent() {
   const [showRecommendedOnly, setShowRecommendedOnly] = useState(false);
 
   const { data: recsData, isLoading: isLoadingRecs } = useJobRecommendations(15, isDeveloper);
-  const recommendations = recsData?.results ?? [];
+  const recommendations = (recsData?.results ?? []).filter(isJobOpen);
 
-  const rawJobs = data?.results ?? [];
+  const rawJobs = (data?.results ?? []).filter(isJobOpen);
   const jobs = (showRecommendedOnly && isDeveloper) ? recommendations : rawJobs;
-  const activeCount = (showRecommendedOnly && isDeveloper) ? recommendations.length : (data?.count ?? 0);
+  const activeCount = (showRecommendedOnly && isDeveloper) ? recommendations.length : rawJobs.length;
   const activeLoading = (showRecommendedOnly && isDeveloper) ? isLoadingRecs : isLoading;
 
   // Master-detail selection state for large screens
   const [selectedJobId, setSelectedJobId] = useState<number | null>(null);
-  const jobCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const jobCardRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const detailPaneRef = useRef<HTMLDivElement | null>(null);
 
   const currentIndex = jobs.findIndex((j) => j.id === selectedJobId);
 
@@ -181,6 +193,11 @@ function JobsContent() {
     }
   };
 
+  // Only the right-hand detail scrolls. Reset it when the active card changes.
+  useEffect(() => {
+    detailPaneRef.current?.scrollTo({ top: 0 });
+  }, [selectedJobId]);
+
   // When results load, default select the first job if none selected
   useEffect(() => {
     if (!selectedJobId && jobs.length > 0) {
@@ -193,14 +210,14 @@ function JobsContent() {
   }, [jobs, selectedJobId]);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white lg:flex lg:h-[calc(100vh-3.5rem)] lg:min-h-0 lg:flex-col lg:overflow-hidden">
       {/* Header */}
-      <header className="border-b border-gray-200 bg-white">
-        <div className="container mx-auto px-4 py-8 max-w-7xl">
-          <div className="flex items-center justify-between mb-6">
+      <header className="shrink-0 border-b border-gray-200 bg-white">
+        <div className="container mx-auto px-4 py-6 lg:py-4 max-w-7xl">
+          <div className="flex items-center justify-between mb-4 lg:mb-3">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900">Tech Jobs</h1>
-              <p className="text-gray-600 mt-1">Find your next opportunity</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Tech Jobs</h1>
+              <p className="text-gray-600 text-sm mt-0.5">Find your next opportunity</p>
             </div>
             {!isDeveloper && (
               <Link href="/jobs/post">
@@ -210,7 +227,7 @@ function JobsContent() {
           </div>
 
           {/* Search Bar */}
-          <div className="flex gap-2 mt-4">
+          <div className="flex gap-2 mt-3">
             <div className="flex-1 relative flex items-center">
               <Search className="absolute left-3 h-4 w-4 text-gray-400" />
               <Input
@@ -243,14 +260,14 @@ function JobsContent() {
             </button>
           </div>
           {/* Inline filters row under search bar (desktop & mobile) */}
-          <div className="mt-4">
+          <div className="mt-3">
             <div className="container px-0">
               <JobFiltersPanel filters={filters} onChange={handleFilterChange} inline={true} />
             </div>
           </div>
 
           {/* Discovery View Switcher */}
-          <div className="flex items-center gap-2.5 mt-4 pt-3 border-t border-gray-100">
+          <div className="flex items-center gap-2.5 mt-3 pt-2.5 border-t border-gray-100">
             <button
               onClick={() => setShowRecommendedOnly(false)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
@@ -263,7 +280,7 @@ function JobsContent() {
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                 !showRecommendedOnly ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-200 text-zinc-700'
               }`}>
-                {data?.count ?? 0}
+                {rawJobs.length === (data?.results?.length ?? 0) ? (data?.count ?? 0) : rawJobs.length}
               </span>
             </button>
 
@@ -290,12 +307,12 @@ function JobsContent() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-8 max-w-7xl">
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-4">
-          {/* Left: compact job list (desktop) or cards (mobile) */}
-          <div className="col-span-1 lg:sticky lg:top-20">
+      <main className="container mx-auto max-w-7xl px-4 py-8 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:py-4">
+        <div className="grid grid-cols-1 items-start gap-8 lg:h-full lg:min-h-0 lg:grid-cols-4">
+          {/* Left: scrollable job cards list (desktop) or grid (mobile) */}
+          <div className="col-span-1 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-hidden">
             {/* Desktop master-detail list with Up/Down Slider Navigator */}
-            <div className="hidden lg:block space-y-3">
+            <div className="hidden space-y-3 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-hidden">
               {activeLoading && (
                 <>
                   <div className="h-10 rounded-xl bg-zinc-50 border border-zinc-200 animate-pulse" />
@@ -345,31 +362,17 @@ function JobsContent() {
               )}
 
               {!activeLoading && (
-                <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-1 scroll-smooth">
-                  {jobs.map((job) => {
-                    const selected = selectedJobId === job.id;
-                    const companyName = job.company?.company_name || job.company?.username || 'Company';
-                    return (
-                      <button
-                        key={job.id}
-                        type="button"
-                        ref={(el) => { jobCardRefs.current[job.id] = el; }}
-                        onClick={() => setSelectedJobId(job.id)}
-                        className={[
-                          'w-full rounded-xl border px-3 py-2.5 text-left transition',
-                          selected
-                            ? 'border-blue-500 bg-blue-50 shadow-sm'
-                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50',
-                        ].join(' ')}
-                      >
-                        <p className="truncate text-sm font-semibold text-zinc-900">{job.title}</p>
-                        <p className="mt-0.5 truncate text-xs text-zinc-500">
-                          {companyName}
-                          {job.location ? ` · ${job.location}` : ''}
-                        </p>
-                      </button>
-                    );
-                  })}
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5 scroll-smooth">
+                  {jobs.map((job, index) => (
+                    <div
+                      key={job.id}
+                      ref={(el) => { jobCardRefs.current[job.id] = el; }}
+                      onClick={() => setSelectedJobId(job.id)}
+                      className={`cursor-pointer transition-all ${selectedJobId === job.id ? 'ring-2 ring-blue-500 rounded-2xl shadow-sm' : ''}`}
+                    >
+                      <JobCard job={job} index={index} />
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -392,9 +395,9 @@ function JobsContent() {
                 </div>
               )}
             </div>
-            {/* Pagination (desktop & mobile) */}
+            {/* Desktop pagination */}
             {!activeLoading && !showRecommendedOnly && (
-              <div className="mt-6">
+              <div className="hidden lg:block shrink-0">
                 <Pagination
                   currentPage={page}
                   totalCount={data?.count ?? 0}
@@ -405,8 +408,11 @@ function JobsContent() {
             )}
           </div>
 
-          {/* Right: Details (desktop) or below content (mobile) */}
-          <div className="col-span-1 lg:col-span-3">
+          {/* Right: scrollable job detail pane */}
+          <div
+            ref={detailPaneRef}
+            className="col-span-1 lg:col-span-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2"
+          >
             <div className="mb-6 flex justify-between items-center lg:hidden">
               <h2 className="text-lg font-bold text-gray-900">
                 {activeLoading ? 'Searching...' : `${activeCount} Job${activeCount === 1 ? '' : 's'}${showRecommendedOnly ? ' · Recommended For You' : ''}`}
@@ -425,14 +431,14 @@ function JobsContent() {
             )}
 
             {/* Loading — same detail skeleton as JobDetailClient */}
-            {isLoading && (
+            {activeLoading && (
               <div className="hidden lg:block">
                 <JobDetailSkeleton embedded />
               </div>
             )}
 
             {/* Empty */}
-            {!isLoading && !isError && jobs.length === 0 && (
+            {!activeLoading && !isError && jobs.length === 0 && (
               <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
                 <p className="text-gray-600 font-medium mb-3">No jobs found</p>
                 <p className="text-gray-500 text-sm mb-6">Try adjusting your search query or filters</p>
@@ -443,7 +449,7 @@ function JobsContent() {
             )}
 
             {/* Desktop: show selected job detail in-place */}
-            {!isLoading && !isError && jobs.length > 0 && (
+            {!activeLoading && !isError && jobs.length > 0 && (
               <>
                 {/* On large screens show detail panel, on mobile the grid above handles listing */}
                 <div className="hidden lg:block">
