@@ -129,6 +129,8 @@ def get_personalized_recommendations(developer_user, limit: int = 15) -> List[Di
             "quality_score": job.quality_score,
             "safety_flags": job.safety_flags,
             "moderation_status": job.moderation_status,
+            "is_active": job.is_active,
+            "deadline": job.deadline,
             "is_saved": is_saved,
             "created_at": job.created_at,
             "recommendation": {
