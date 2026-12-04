@@ -128,3 +128,28 @@
     @apply font-sans;
   }
 }
+
+.jobs-pane-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #a1a1aa #f4f4f5;
+  scrollbar-gutter: stable;
+}
+
+.jobs-pane-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.jobs-pane-scrollbar::-webkit-scrollbar-track {
+  background: #f4f4f5;
+  border-radius: 9999px;
+}
+
+.jobs-pane-scrollbar::-webkit-scrollbar-thumb {
+  background: #a1a1aa;
+  border-radius: 9999px;
+  border: 2px solid #f4f4f5;
+}
+
+.jobs-pane-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #71717a;
+}
