@@ -362,12 +362,15 @@ function JobsContent() {
               )}
 
               {!activeLoading && (
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1.5 scroll-smooth">
+                <div className="jobs-pane-scrollbar min-h-0 flex-1 space-y-3 overflow-y-scroll p-1 pr-2 scroll-smooth">
                   {jobs.map((job, index) => (
                     <div
                       key={job.id}
                       ref={(el) => { jobCardRefs.current[job.id] = el; }}
-                      onClick={() => setSelectedJobId(job.id)}
+                      onClick={() => {
+                        setSelectedJobId(job.id);
+                        jobCardRefs.current[job.id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      }}
                       className={`cursor-pointer transition-all ${selectedJobId === job.id ? 'ring-2 ring-blue-500 rounded-2xl shadow-sm' : ''}`}
                     >
                       <JobCard job={job} index={index} />
@@ -411,7 +414,7 @@ function JobsContent() {
           {/* Right: scrollable job detail pane */}
           <div
             ref={detailPaneRef}
-            className="col-span-1 lg:col-span-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-2"
+            className="jobs-pane-scrollbar col-span-1 lg:col-span-3 lg:h-full lg:min-h-0 lg:overflow-y-scroll lg:pr-2"
           >
             <div className="mb-6 flex justify-between items-center lg:hidden">
               <h2 className="text-lg font-bold text-gray-900">
