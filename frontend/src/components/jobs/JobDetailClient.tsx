@@ -10,7 +10,17 @@ import { useToggleBookmark } from '@/hooks/useBookmarks';
 import { ApplyModal } from '@/components/jobs/ApplyModal';
 import { JobDetailSkeleton } from '@/components/jobs/JobDetailSkeleton';
 import { MatchScoreBadge } from '@/components/jobs/MatchScoreBadge';
-import { Bookmark, ShieldCheck, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  Bookmark,
+  ShieldCheck,
+  AlertTriangle,
+  MapPin,
+  Briefcase,
+  Users,
+  CalendarDays,
+  GraduationCap,
+  Building2,
+} from 'lucide-react';
 
 const JOB_TYPE_LABELS: Record<string, string> = {
   'full-time': 'Full Time',
@@ -71,9 +81,14 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
   }
 
   const salaryDisplay =
-    job.salary_min && job.salary_max
-      ? `$${job.salary_min.toLocaleString()} – $${job.salary_max.toLocaleString()} / yr`
+    job.salary_min !== null && job.salary_max !== null
+      ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} / yr`
       : 'Not disclosed';
+  const locationDisplay = job.is_remote
+    ? 'Remote'
+    : job.location
+    ? `Onsite · ${job.location}`
+    : 'Onsite';
 
   const postedDate = new Date(job.created_at).toLocaleDateString('en-US', {
     month: 'long',
@@ -89,65 +104,74 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
       })
     : null;
 
+  const safetyFlags = job.safety_flags?.filter((flag) => flag.type !== 'potential_duplicate') ?? [];
+  const jobFacts = [
+    { label: 'Offered Salary', value: salaryDisplay, icon: <span className="text-xs font-bold">रु</span> },
+    { label: 'Location', value: locationDisplay, icon: <MapPin className="h-4 w-4" aria-hidden="true" /> },
+    { label: 'Job Type', value: JOB_TYPE_LABELS[job.job_type] ?? job.job_type, icon: <Briefcase className="h-4 w-4" aria-hidden="true" /> },
+    {
+      label: 'Experience Level',
+      value: EXPERIENCE_LABELS[job.experience_level] ?? job.experience_level,
+      icon: <GraduationCap className="h-4 w-4" aria-hidden="true" />,
+    },
+    { label: 'Applicants', value: `${job.application_count}`, icon: <Users className="h-4 w-4" aria-hidden="true" /> },
+    ...(deadlineDate ? [{ label: 'Deadline', value: deadlineDate, icon: <CalendarDays className="h-4 w-4" aria-hidden="true" /> }] : []),
+  ];
+
   /* ───── Page ───── */
   const embedded = showFullPageLink;
   return (
     <div className={embedded ? 'bg-transparent pb-8' : 'min-h-screen bg-slate-50/30 pb-16'}>
-      {/* Minimal clean header */}
-      <header className={embedded ? 'border-b border-slate-100 bg-white py-6 rounded-2xl' : 'border-b border-slate-100 bg-white py-8'}>
-        <div className={embedded ? 'px-5' : 'container mx-auto px-4 max-w-5xl'}>
-          {/* Breadcrumb — full page only; the split view already is the jobs list */}
-          {!embedded && (
-          <nav className="flex items-center gap-2 text-slate-400 text-xs md:text-sm mb-6">
-            <button onClick={() => router.back()} className="hover:text-slate-800 transition-colors flex items-center">
-              ← Back
-            </button>
-            <span className="opacity-40">/</span>
-            <Link href="/jobs" className="hover:text-slate-800 transition-colors">Jobs</Link>
-            <span className="opacity-40">/</span>
-            <span className="text-slate-700 font-medium truncate max-w-[200px]">{job.title}</span>
-          </nav>
-          )}
-
-          {/* Title block */}
-          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2 mb-3">
-                <MatchScoreBadge jobId={job.id} />
-                {job.is_remote && (
-                  <span className="inline-flex items-center bg-emerald-50 border border-emerald-100/70 text-emerald-700 text-[11px] font-bold px-2 py-0.5 rounded">
-                    Remote
-                  </span>
+      <header className={embedded ? 'rounded-2xl border border-slate-100 bg-white py-6' : 'border-b border-slate-100 bg-white py-6'}>
+        <div className={embedded ? 'px-5' : 'container mx-auto max-w-7xl px-4'}>
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                <Building2 className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                {job.company.avatar_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={job.company.avatar_url}
+                    alt={`${job.company.company_name} logo`}
+                    className="absolute inset-0 h-full w-full bg-white object-contain"
+                    onError={(event) => {
+                      event.currentTarget.style.visibility = 'hidden';
+                    }}
+                  />
                 )}
-                <span className="inline-flex items-center bg-blue-50 border border-blue-100/70 text-blue-700 text-[11px] font-bold px-2 py-0.5 rounded">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                <MatchScoreBadge jobId={job.id} />
+                <span className="inline-flex items-center rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-bold text-zinc-800">
                   {JOB_TYPE_LABELS[job.job_type] ?? job.job_type}
                 </span>
-                <span className="inline-flex items-center bg-violet-50 border border-violet-100/70 text-violet-700 text-[11px] font-bold px-2 py-0.5 rounded">
+                <span className="inline-flex items-center rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[11px] font-bold text-zinc-800">
                   {EXPERIENCE_LABELS[job.experience_level] ?? job.experience_level}
                 </span>
-              </div>
+                </div>
 
-              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-slate-900">
-                {job.title}
-              </h1>
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 md:text-3xl">
+                  {job.title}
+                </h1>
 
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-3 text-xs md:text-sm text-slate-500 font-medium">
-                <Link href={`/profile/${job.company.username}`} className="text-slate-850 font-bold hover:underline hover:text-slate-900 transition-colors">
-                  {job.company.company_name}
-                </Link>
-                <span className="text-slate-300">•</span>
-                <span>{job.location}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-slate-400">Posted {postedDate}</span>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-slate-500 md:text-sm">
+                  <Link href={`/profile/${job.company.username}`} className="font-bold text-slate-800 transition-colors hover:text-slate-900 hover:underline">
+                    {job.company.company_name}
+                  </Link>
+                  <span className="text-slate-300">•</span>
+                  <span>{locationDisplay}</span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-slate-400">Posted {postedDate}</span>
+                </div>
               </div>
             </div>
 
-            {/* CTA on header */}
-            <div className="flex flex-col gap-2 md:pt-1 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-2 md:shrink-0">
               {showFullPageLink && (
                 <Link
                   href={`/jobs/${jobId}`}
-                  className="text-xs font-semibold text-slate-700 hover:text-slate-900 px-3 py-2 rounded-lg border border-gray-200 bg-white mr-2"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-900"
                 >
                   View on full page
                 </Link>
@@ -164,7 +188,7 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                   }}
                   disabled={toggleBookmark.isPending}
                   className={[
-                    'inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-all duration-200 md:w-auto',
+                    'inline-flex items-center justify-center gap-1.5 rounded-lg border px-4 py-2.5 text-xs font-semibold transition-all duration-200',
                     isSaved
                       ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
                       : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
@@ -175,13 +199,13 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                 </button>
               )}
               {isDeveloper && alreadyApplied ? (
-                <div className="inline-flex items-center justify-center bg-emerald-50 border border-emerald-100/70 text-emerald-700 text-xs font-bold px-5 py-2.5 rounded-lg">
+                <div className="inline-flex items-center justify-center rounded-lg border border-emerald-100/70 bg-emerald-50 px-5 py-2.5 text-xs font-bold text-emerald-700">
                   ✓ Already Applied
                 </div>
               ) : isOwnCompanyJob ? (
                 <Link
                   href={`/dashboard/company/applications?job=${jobId}`}
-                  className="w-full md:w-auto inline-flex items-center justify-center bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold px-6 py-2.5 rounded-lg hover:-translate-y-0.5 shadow-sm hover:shadow transition-all duration-200"
+                  className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow"
                 >
                   View Applicants ({job.application_count})
                 </Link>
@@ -192,7 +216,7 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                     if (!isDeveloper) return;
                     setShowModal(true);
                   }}
-                  className="w-full md:w-auto bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs font-semibold px-6 py-2.5 rounded-lg hover:-translate-y-0.5 shadow-sm hover:shadow transition-all duration-200"
+                  className="rounded-lg bg-zinc-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-zinc-800 hover:shadow"
                 >
                   Apply Now
                 </button>
@@ -202,250 +226,102 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
         </div>
       </header>
 
-      {/* Main body */}
-      <main className={embedded ? 'px-0 py-6' : 'container mx-auto px-4 py-10 max-w-5xl'}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left: description & details */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Safety Warning Signs Alert */}
-            {job.safety_flags &&
-              job.safety_flags.filter((f) => f.type !== 'potential_duplicate').length > 0 && (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/90 p-5 shadow-xs">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
-                    <AlertTriangle className="h-5 w-5" />
-                  </div>
-                  <div className="space-y-1.5 flex-1">
-                    <h3 className="text-sm font-bold text-amber-900 flex items-center gap-2">
-                      Listing Caution: Potential Warning Signs Detected
-                      <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                        Advisory
-                      </span>
-                    </h3>
-                    <p className="text-xs text-amber-800">
-                      DevHire’s AI Job Quality & Safety scanner detected potential flags in this posting:
-                    </p>
-                    <ul className="space-y-1 pt-1 text-xs text-amber-900">
-                      {job.safety_flags
-                        .filter((f) => f.type !== 'potential_duplicate')
-                        .map((flag, idx) => (
-                          <li key={idx} className="flex items-start gap-1.5 font-medium">
-                            <span className="font-bold">•</span>
-                            <span>
-                              <strong className="capitalize">{flag.type.replace(/_/g, ' ')}:</strong> {flag.message}
-                            </span>
-                          </li>
-                        ))}
-                    </ul>
-                    <p className="text-[11px] text-amber-700/90 pt-1 italic">
-                      Reminder: Legitimate employers will never ask candidates for equipment fees, wire transfers, or gift cards.
-                    </p>
-                  </div>
+      <main className={embedded ? 'px-0 py-5' : 'container mx-auto max-w-7xl px-4 py-6'}>
+        <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white">
+          <section aria-label="Job facts" className="grid grid-cols-2 border-b border-slate-100 sm:grid-cols-3 xl:grid-cols-6">
+            {jobFacts.map(({ label, value, icon }) => (
+              <div key={label} className="flex min-w-0 items-center gap-3 border-b border-slate-100 px-4 py-4 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-zinc-100 text-zinc-900">
+                  {icon}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-slate-400">{label}</p>
+                  <p className="break-words text-sm font-semibold text-slate-800">{value}</p>
                 </div>
               </div>
-            )}
+            ))}
+          </section>
 
-            {/* Description - Blue Theme */}
-            <section className="bg-blue-50/20 border border-blue-100/50 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-blue-50/40 hover:border-blue-200 transition-all duration-300">
-              <h2 className="text-sm font-bold text-blue-900 uppercase tracking-wider mb-4">
-                Job Description
-              </h2>
-              <div className="text-slate-700 leading-relaxed whitespace-pre-wrap text-sm">
-                {job.description}
-              </div>
+          <div className="space-y-7 px-5 py-6 md:px-7">
+            {safetyFlags.length > 0 && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <div className="flex items-start gap-3">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                    <div className="space-y-2">
+                      <h2 className="text-sm font-bold text-amber-900">Listing caution: potential warning signs detected</h2>
+                      <ul className="space-y-1 text-sm text-amber-800">
+                        {safetyFlags.map((flag, index) => (
+                            <li key={`${flag.type}-${index}`}>
+                              <strong className="capitalize">{flag.type.replace(/_/g, ' ')}:</strong> {flag.message}
+                            </li>
+                          ))}
+                      </ul>
+                      <p className="text-xs text-amber-700">
+                        Legitimate employers will never ask candidates for equipment fees, wire transfers, or gift cards.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            <section>
+              <h2 className="mb-3 text-base font-semibold text-slate-900">Job Description</h2>
+              <div className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{job.description}</div>
             </section>
 
-            {/* Requirements - Emerald Theme */}
-            <section className="bg-emerald-50/15 border border-emerald-100/40 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-emerald-50/30 hover:border-emerald-200 transition-all duration-300">
-              <h2 className="text-sm font-bold text-emerald-900 uppercase tracking-wider mb-4">
-                Requirements
-              </h2>
-              <div className="text-slate-700 leading-relaxed whitespace-pre-wrap text-sm">
-                {job.requirements}
-              </div>
+            <section className="border-t border-slate-100 pt-6">
+              <h2 className="mb-3 text-base font-semibold text-slate-900">Requirements</h2>
+              <div className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{job.requirements}</div>
             </section>
 
-            {/* Tech stack - Violet Theme */}
-            <section className="bg-violet-50/15 border border-violet-100/45 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-violet-50/35 hover:border-violet-200 transition-all duration-300">
-              <h2 className="text-sm font-bold text-violet-900 uppercase tracking-wider mb-4">
-                Tech Stack
-              </h2>
+            <section className="border-t border-slate-100 pt-6">
+              <h2 className="mb-3 text-base font-semibold text-slate-900">Required Skills</h2>
               <div className="flex flex-wrap gap-2">
-                {job.tech_stack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="bg-white hover:bg-violet-600 text-violet-700 hover:text-white border border-violet-100/60 hover:border-violet-600 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all duration-200 cursor-default shadow-sm hover:shadow hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    {tech}
+                {job.tech_stack.map((skill) => (
+                  <span key={skill} className="rounded-md bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700">
+                    {skill}
                   </span>
                 ))}
               </div>
             </section>
-          </div>
 
-          {/* Right: sidebar */}
-          <div className="space-y-6">
-            {/* Quick facts - Amber Theme */}
-            <div className="bg-amber-50/15 border border-amber-100/40 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-amber-50/35 hover:border-amber-200 transition-all duration-300 space-y-5">
-              <h3 className="text-xs font-bold text-amber-800 uppercase tracking-wider">Job Details</h3>
-
-              <div className="space-y-3.5 text-xs md:text-sm">
-                <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                  <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider flex-shrink-0">Salary</span>
-                  <span className="font-semibold text-slate-850 text-right min-w-0 break-words">{salaryDisplay}</span>
-                </div>
-
-                <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                  <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider">Type</span>
-                  <span className="font-semibold text-slate-850 text-right">
-                    {JOB_TYPE_LABELS[job.job_type] ?? job.job_type}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                  <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider">Location</span>
-                  <span className="font-semibold text-slate-850 text-right">
-                    {job.location}
-                    {job.is_remote ? ' (Remote)' : ''}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                  <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider">Experience</span>
-                  <span className="font-semibold text-slate-850 text-right">
-                    {EXPERIENCE_LABELS[job.experience_level] ?? job.experience_level}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                  <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider">Applicants</span>
-                  <span className="font-semibold text-slate-850 text-right">{job.application_count} applied</span>
-                </div>
-
-                {deadlineDate && (
-                  <div className="flex justify-between items-center gap-4 py-1.5 border-b border-amber-200/20 last:border-0">
-                    <span className="text-[10px] text-amber-850/60 font-bold uppercase tracking-wider">Deadline</span>
-                    <span className="font-semibold text-slate-850 text-right">{deadlineDate}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Quality & Safety Verification Badge */}
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  Listing Quality Score
-                </span>
-                <span
-                  className={`text-xs font-extrabold rounded-full px-2.5 py-0.5 border ${
-                    (job.quality_score ?? 100) >= 80
-                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      : (job.quality_score ?? 100) >= 60
-                      ? 'bg-amber-50 text-amber-800 border-amber-200'
-                      : 'bg-rose-50 text-rose-700 border-rose-200'
-                  }`}
-                >
-                  {job.quality_score ?? 100} / 100
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                {(!job.safety_flags || job.safety_flags.length === 0)
-                  ? '✓ Verified listing. Complies with DevHire job quality and anti-scam posting standards.'
-                  : '⚠️ Contains warning flags flagged for candidate caution.'}
-              </p>
-            </div>
-
-            {/* Company card - Rose Theme */}
-            <div className="bg-rose-50/15 border border-rose-100/40 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-rose-50/35 hover:border-rose-200 transition-all duration-300">
-              <h3 className="text-xs font-bold text-rose-800 uppercase tracking-wider mb-4">About the Company</h3>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm">
-                  {(job.company.company_name || 'C')[0].toUpperCase()}
-                </div>
-                <div>
-                  <p className="font-bold text-slate-800 text-sm">
-                    <Link href={`/profile/${job.company.username}`} className="hover:underline hover:text-slate-900 transition-colors">
-                      {job.company.company_name}
-                    </Link>
+            <section className="border-t border-slate-100 pt-6">
+              <h2 className="mb-3 text-base font-semibold text-slate-900">About Company</h2>
+              <div className="space-y-1 text-sm">
+                <p>
+                  <Link href={`/profile/${job.company.username}`} className="font-semibold text-zinc-900 hover:underline">
+                    {job.company.company_name}
+                  </Link>
+                </p>
+                {(job.company.company_location || job.company.company_address || job.company.city) && (
+                  <p className="text-slate-500">
+                    Location: {job.company.company_location || job.company.company_address || job.company.city}
                   </p>
-                  {job.company.company_size && (
-                    <p className="text-xs text-slate-400 font-medium">{job.company.company_size} employees</p>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Link
-                  href={`/profile/${job.company.username}`}
-                  className="inline-flex items-center text-xs text-rose-700 hover:text-rose-900 font-bold tracking-wide transition-colors"
-                >
-                  View Public Profile →
-                </Link>
+                )}
+                {job.company.company_size && (
+                  <p className="text-slate-500">{job.company.company_size} employees</p>
+                )}
                 {job.company.company_website && (
                   <a
                     href={job.company.company_website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center text-xs text-slate-500 hover:text-slate-700 font-medium tracking-wide transition-colors"
+                    className="inline-block text-zinc-900 hover:underline"
                   >
-                    Visit Website ↗
+                    Visit website
                   </a>
                 )}
               </div>
-            </div>
+            </section>
 
-            {/* Apply CTA Card - Indigo Theme (developers) / Applicants (company owners) */}
-            <div className="bg-indigo-50/15 border border-indigo-100/40 rounded-2xl p-6 shadow-sm hover:shadow-md hover:bg-indigo-50/35 hover:border-indigo-200 transition-all duration-300 text-center space-y-4">
-              {isDeveloper && alreadyApplied ? (
-                <div className="space-y-2 py-1">
-                  <p className="font-bold text-indigo-950 text-sm">✓ You've Applied</p>
-                  <p className="text-indigo-800/60 text-xs mb-3">Track your status in your dashboard.</p>
-                  <Link
-                    href="/dashboard/developer"
-                    className="block bg-white hover:bg-indigo-50 text-indigo-700 hover:text-indigo-800 text-xs font-semibold py-2.5 px-4 rounded-lg border border-indigo-100/60 transition-all duration-200"
-                  >
-                    View Dashboard
-                  </Link>
-                </div>
-              ) : isOwnCompanyJob ? (
-                <div className="space-y-3 py-1">
-                  <p className="font-bold text-indigo-950 text-sm">Review applicants</p>
-                  <p className="text-indigo-800/60 text-xs">
-                    {job.application_count} candidate{job.application_count === 1 ? '' : 's'} applied for this role.
-                  </p>
-                  <Link
-                    href={`/dashboard/company/applications?job=${jobId}`}
-                    className="block w-full bg-indigo-650 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:shadow transition-all duration-200 text-xs"
-                  >
-                    View Applicants
-                  </Link>
-                </div>
-              ) : isCompany ? (
-                <div className="space-y-2 py-1">
-                  <p className="font-bold text-indigo-950 text-sm">Company account</p>
-                  <p className="text-indigo-800/60 text-xs">Only developers can apply to job listings.</p>
-                </div>
-              ) : (
-                <div className="space-y-3 py-1">
-                  <p className="font-bold text-indigo-950 text-sm">Interested in this role?</p>
-                  <p className="text-indigo-800/60 text-xs">Submit your application in minutes.</p>
-                  <button
-                    onClick={() => {
-                      if (!isLoggedIn) { router.push('/login'); return; }
-                      if (!isDeveloper) return;
-                      setShowModal(true);
-                    }}
-                    className="w-full bg-indigo-650 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow-sm hover:shadow transition-all duration-200 text-xs"
-                  >
-                    {isLoggedIn && !isDeveloper
-                      ? 'Only developers can apply'
-                      : isLoggedIn
-                      ? 'Apply Now'
-                      : 'Sign in to Apply'}
-                  </button>
-                </div>
-              )}
+            <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5 text-xs text-slate-500">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span>Listing quality score: {job.quality_score ?? 100} / 100</span>
+              <span>
+                {safetyFlags.length === 0
+                  ? 'Verified listing'
+                  : 'Review the listing caution above'}
+              </span>
             </div>
           </div>
         </div>
