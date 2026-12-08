@@ -54,6 +54,18 @@ class TestJobQualityChecker:
         assert res['quality_score'] < 50
         assert len(res['missing_elements']) > 0
 
+    def test_negotiable_salary_does_not_trigger_missing_salary_suggestion(self):
+        res = evaluate_job_quality_heuristic(
+            title="Senior React Developer",
+            description="Our team builds software for customers.",
+            responsibilities="- Build and maintain React interfaces.",
+            requirements="Experience with React and TypeScript.",
+            tech_stack=["React", "TypeScript", "Next.js"],
+            salary_negotiable=True,
+        )
+
+        assert not any("salary range" in suggestion.lower() for suggestion in res["suggestions"])
+
 
 @pytest.mark.django_db
 class TestDuplicateDetection:
@@ -82,6 +94,7 @@ class TestJobEndpoints:
         payload = {
             "title": "Backend Go Developer",
             "description": "Looking for Go engineer to build microservices.",
+            "responsibilities": "- Design and operate Go microservices.",
             "requirements": "2 years experience with Go and Kubernetes.",
             "tech_stack": ["Go", "Docker", "Kubernetes"],
             "location": "Remote",
@@ -116,6 +129,8 @@ class TestJobEndpoints:
         assert data['count'] >= 1
         top_rec = data['results'][0]
         assert top_rec['id'] == j1.id
+        assert top_rec['responsibilities'] == ''
+        assert top_rec['salary_negotiable'] is False
         assert 'recommendation' in top_rec
         assert top_rec['recommendation']['score'] > 60
         assert len(top_rec['recommendation']['reasons']) > 0
