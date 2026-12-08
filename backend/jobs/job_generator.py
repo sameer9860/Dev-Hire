@@ -19,9 +19,10 @@ SYSTEM_INSTRUCTION = (
     "Given a job title and optional metadata, auto-generate a comprehensive, professional job posting. "
     "Requirements:\n"
     "1. description: 2 engaging paragraphs describing the role, mission, and day-to-day impact (at least 60 words).\n"
-    "2. requirements: 5 to 8 bullet points formatted with markdown '-' covering key responsibilities and required qualifications.\n"
-    "3. tech_stack: Array of 4 to 8 modern technology keywords (e.g. ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Docker']).\n"
-    "4. Return ONLY valid JSON matching the requested structure without markdown fences."
+    "2. responsibilities: 5 to 8 concise markdown '-' bullet points describing the candidate's actual duties.\n"
+    "3. requirements: 5 to 8 markdown '-' bullet points covering qualifications, experience, and skills; do not repeat responsibilities.\n"
+    "4. tech_stack: Array of 4 to 8 modern technology keywords (e.g. ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Docker']).\n"
+    "5. Return ONLY valid JSON matching the requested structure without markdown fences."
 )
 
 PROMPT_TEMPLATE = """Job Title: {title}
@@ -33,7 +34,8 @@ Company Name: {company_name}
 Return this JSON format:
 {{
   "description": "<2 paragraphs describing the role, impact, and expectations>",
-  "requirements": "<5-8 bullet points starting with - covering responsibilities and requirements>",
+  "responsibilities": "<5-8 bullet points starting with - describing the candidate's duties>",
+  "requirements": "<5-8 bullet points starting with - covering qualifications, experience, and skills>",
   "tech_stack": [<4 to 8 specific technology keywords>]
 }}
 """
@@ -78,17 +80,27 @@ def _generate_fallback_job(
         f"mentorship, and continuous learning are highly valued."
     )
 
+    responsibilities = (
+        f"- Design, build, and maintain software solutions as a {title}.\n"
+        "- Collaborate with product managers, designers, and engineers to deliver planned features.\n"
+        "- Review code and provide constructive feedback to maintain engineering quality.\n"
+        "- Write and maintain automated tests, documentation, and implementation notes.\n"
+        "- Investigate production issues and improve application reliability and performance.\n"
+        "- Participate in planning, estimation, and continuous improvement."
+    )
+
     requirements = (
-        f"- Proven experience designing and implementing scalable software applications as a {title}.\n"
-        f"- Solid hands-on proficiency with {', '.join(tech[:3])} and modern development tooling.\n"
-        f"- Experience collaborating in cross-functional agile teams and conducting thorough code reviews.\n"
-        f"- Strong understanding of software design patterns, testing principles, and performance optimization.\n"
-        f"- Excellent communication skills with the ability to articulate technical concepts clearly.\n"
-        f"- Passion for staying up-to-date with emerging industry trends and best practices."
+        f"- Demonstrated professional experience working as a {title}.\n"
+        f"- Hands-on proficiency with {', '.join(tech[:3])} and modern development tooling.\n"
+        "- Strong understanding of software design patterns, testing principles, and performance optimization.\n"
+        "- Experience with version control and collaborative software development workflows.\n"
+        "- Clear written and verbal communication skills.\n"
+        "- Ability to learn new tools and apply relevant engineering best practices."
     )
 
     return {
         "description": description,
+        "responsibilities": responsibilities,
         "requirements": requirements,
         "tech_stack": tech,
         "ai_enhanced": False,
@@ -104,7 +116,7 @@ def generate_job_post(
     api_key: str = "",
 ) -> dict:
     """
-    Auto-generates job description, requirements, and tech stack.
+    Auto-generates a job description, responsibilities, requirements, and tech stack.
 
     Args:
         title: Job Title (e.g. 'Senior React Developer')
@@ -117,6 +129,7 @@ def generate_job_post(
     Returns:
         dict: {
             "description": str,
+            "responsibilities": str,
             "requirements": str,
             "tech_stack": List[str],
             "ai_enhanced": bool
@@ -162,8 +175,12 @@ def generate_job_post(
             raw = raw.strip()
 
         data = json.loads(raw)
-        description = data.get("description", "").strip()
-        requirements = data.get("requirements", "").strip()
+        description_value = data.get("description")
+        responsibilities_value = data.get("responsibilities")
+        requirements_value = data.get("requirements")
+        description = description_value.strip() if isinstance(description_value, str) else ""
+        responsibilities = responsibilities_value.strip() if isinstance(responsibilities_value, str) else ""
+        requirements = requirements_value.strip() if isinstance(requirements_value, str) else ""
         tech_stack = data.get("tech_stack", [])
 
         if isinstance(tech_stack, list):
@@ -171,9 +188,10 @@ def generate_job_post(
         else:
             tech_stack = []
 
-        if description and requirements:
+        if description and responsibilities and requirements:
             return {
                 "description": description,
+                "responsibilities": responsibilities,
                 "requirements": requirements,
                 "tech_stack": tech_stack,
                 "ai_enhanced": True,
