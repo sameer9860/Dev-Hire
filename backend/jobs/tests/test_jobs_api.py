@@ -21,6 +21,7 @@ class TestJobsAPI:
         data = {
             "title": "React Engineer",
             "description": "Build premium UIs",
+            "responsibilities": "- Build accessible React interfaces\n- Review pull requests",
             "requirements": "React mastery",
             "location": "Kathmandu",
             "is_remote": False,
@@ -31,6 +32,31 @@ class TestJobsAPI:
         response = auth_company_client.post("/api/jobs/", data, format="json")
         assert response.status_code == status.HTTP_201_CREATED
         assert response.data["title"] == "React Engineer"
+        assert response.data["responsibilities"] == data["responsibilities"]
+
+    def test_create_job_allows_negotiable_salary_without_range(self, auth_company_client):
+        response = auth_company_client.post(
+            "/api/jobs/",
+            {
+                "title": "Backend Engineer",
+                "description": "Build backend services for our product.",
+                "responsibilities": "- Build and maintain API endpoints.",
+                "requirements": "Experience with Python and Django.",
+                "location": "Kathmandu",
+                "is_remote": False,
+                "job_type": "full-time",
+                "experience_level": "mid",
+                "tech_stack": ["Python", "Django"],
+                "salary_negotiable": True,
+            },
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+        assert response.data["responsibilities"] == "- Build and maintain API endpoints."
+        assert response.data["salary_min"] is None
+        assert response.data["salary_max"] is None
+        assert response.data["salary_negotiable"] is True
 
     def test_developer_cannot_create_job(self, auth_dev_client):
         data = {
