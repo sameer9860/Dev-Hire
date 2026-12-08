@@ -24,14 +24,24 @@ class Job(models.Model):
                                    related_name='posted_jobs')
        title = models.CharField(max_length=200)
        description = models.TextField()
+       responsibilities = models.TextField(blank=True, default='')
        requirements = models.TextField()
        location = models.CharField(max_length=200)
        is_remote = models.BooleanField(default=False)
        job_type = models.CharField(max_length=20, choices=JOB_TYPE, default='full-time')
        experience_level = models.CharField(max_length=20, choices=EXPERIENCE_LEVEL, default='junior')
        tech_stack = models.JSONField(default=list)  # e.g. ["Python", "React", "PostgreSQL"]
-       salary_min = models.PositiveIntegerField(null=True, blank=True)
-       salary_max = models.PositiveIntegerField(null=True, blank=True)
+       salary_min = models.PositiveIntegerField(
+           null=True,
+           blank=True,
+           help_text='Minimum monthly salary in Nepalese rupees.',
+       )
+       salary_max = models.PositiveIntegerField(
+           null=True,
+           blank=True,
+           help_text='Maximum monthly salary in Nepalese rupees.',
+       )
+       salary_negotiable = models.BooleanField(default=False)
        is_active = models.BooleanField(default=True)
        moderation_status = models.CharField(
            max_length=20,
