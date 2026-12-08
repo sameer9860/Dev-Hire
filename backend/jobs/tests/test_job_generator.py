@@ -21,6 +21,7 @@ class TestJobGeneratorUnit:
             company_name="DevHire Tech",
         )
         assert "description" in result
+        assert "responsibilities" in result
         assert "requirements" in result
         assert "tech_stack" in result
         assert len(result["tech_stack"]) >= 4
@@ -32,11 +33,25 @@ class TestJobGeneratorUnit:
             generate_job_post(title="")
 
     @patch("google.genai.Client")
+    def test_missing_generated_responsibilities_uses_fallback(self, mock_client_cls):
+        mock_client = mock_client_cls.return_value
+        mock_client.models.generate_content.return_value.text = (
+            '{"description": "A detailed role description for an engineer.", '
+            '"requirements": "- Experience with Python", "tech_stack": ["Python"]}'
+        )
+
+        result = generate_job_post(title="Python Engineer", api_key="mock-key")
+
+        assert result["ai_enhanced"] is False
+        assert result["responsibilities"]
+
+    @patch("google.genai.Client")
     def test_generate_with_gemini_success(self, mock_client_cls):
         mock_client = mock_client_cls.return_value
         mock_response = mock_client.models.generate_content.return_value
         mock_response.text = (
             '{"description": "We are seeking a senior engineer to drive our next phase of growth.", '
+            '"responsibilities": "- Lead frontend projects\\n- Review code", '
             '"requirements": "- 5+ years experience\\n- Strong React skills", '
             '"tech_stack": ["React", "TypeScript", "Next.js", "Redux"]}'
         )
@@ -47,6 +62,7 @@ class TestJobGeneratorUnit:
         )
         assert result["ai_enhanced"] is True
         assert "senior engineer" in result["description"]
+        assert "Lead frontend projects" in result["responsibilities"]
         assert "React" in result["tech_stack"]
 
 
@@ -61,6 +77,7 @@ class TestGenerateJobPostEndpoint:
         })
         assert res.status_code == status.HTTP_200_OK
         assert "description" in res.data
+        assert "responsibilities" in res.data
         assert "requirements" in res.data
         assert "tech_stack" in res.data
         assert isinstance(res.data["tech_stack"], list)
