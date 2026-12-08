@@ -35,7 +35,7 @@ class IsCompanyOrReadOnly(permissions.BasePermission):
 class JobViewSet(viewsets.ModelViewSet):
     permission_classes = [IsCompanyOrReadOnly]
     filterset_class = JobFilter
-    search_fields = ['title', 'description', 'tech_stack']
+    search_fields = ['title', 'description', 'responsibilities', 'tech_stack']
     ordering_fields = ['created_at', 'salary_min', 'deadline', 'quality_score']
 
     def get_queryset(self):
@@ -67,19 +67,23 @@ class JobViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         title = serializer.validated_data.get('title', '')
         description = serializer.validated_data.get('description', '')
+        responsibilities = serializer.validated_data.get('responsibilities', '')
         requirements = serializer.validated_data.get('requirements', '')
         tech_stack = serializer.validated_data.get('tech_stack', [])
         salary_min = serializer.validated_data.get('salary_min')
         salary_max = serializer.validated_data.get('salary_max')
+        salary_negotiable = serializer.validated_data.get('salary_negotiable', False)
         location = serializer.validated_data.get('location', '')
 
         audit = audit_job_quality_and_safety(
             title=title,
             description=description,
+            responsibilities=responsibilities,
             requirements=requirements,
             tech_stack=tech_stack,
             salary_min=salary_min,
             salary_max=salary_max,
+            salary_negotiable=salary_negotiable,
             location=location,
             company_id=self.request.user.id,
         )
@@ -110,19 +114,23 @@ class JobViewSet(viewsets.ModelViewSet):
         instance = serializer.instance
         title = serializer.validated_data.get('title', instance.title)
         description = serializer.validated_data.get('description', instance.description)
+        responsibilities = serializer.validated_data.get('responsibilities', instance.responsibilities)
         requirements = serializer.validated_data.get('requirements', instance.requirements)
         tech_stack = serializer.validated_data.get('tech_stack', instance.tech_stack)
         salary_min = serializer.validated_data.get('salary_min', instance.salary_min)
         salary_max = serializer.validated_data.get('salary_max', instance.salary_max)
+        salary_negotiable = serializer.validated_data.get('salary_negotiable', instance.salary_negotiable)
         location = serializer.validated_data.get('location', instance.location)
 
         audit = audit_job_quality_and_safety(
             title=title,
             description=description,
+            responsibilities=responsibilities,
             requirements=requirements,
             tech_stack=tech_stack,
             salary_min=salary_min,
             salary_max=salary_max,
+            salary_negotiable=salary_negotiable,
             location=location,
             company_id=instance.company_id,
             exclude_job_id=instance.id,
@@ -148,19 +156,23 @@ class JobViewSet(viewsets.ModelViewSet):
         """
         title = request.data.get('title', '')
         description = request.data.get('description', '')
+        responsibilities = request.data.get('responsibilities', '')
         requirements = request.data.get('requirements', '')
         tech_stack = request.data.get('tech_stack', [])
         salary_min = request.data.get('salary_min')
         salary_max = request.data.get('salary_max')
+        salary_negotiable = request.data.get('salary_negotiable', False)
         location = request.data.get('location', '')
 
         result = audit_job_quality_and_safety(
             title=title,
             description=description,
+            responsibilities=responsibilities,
             requirements=requirements,
             tech_stack=tech_stack,
             salary_min=salary_min,
             salary_max=salary_max,
+            salary_negotiable=salary_negotiable,
             location=location,
             company_id=request.user.id,
         )
@@ -277,7 +289,7 @@ class JobViewSet(viewsets.ModelViewSet):
     def generate_post(self, request):
         """
         POST /api/jobs/jobs/generate-post/
-        Generates job description, requirements, and tech stack from title.
+        Generates job description, responsibilities, requirements, and tech stack from title.
         """
         if request.user.role not in ('company', 'admin'):
             return Response(
