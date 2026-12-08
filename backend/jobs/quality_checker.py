@@ -131,14 +131,17 @@ def evaluate_job_quality_heuristic(
     salary_min: Optional[int] = None,
     salary_max: Optional[int] = None,
     location: Optional[str] = None,
+    responsibilities: Optional[str] = None,
+    salary_negotiable: bool = False,
 ) -> Dict[str, Any]:
     """
     Deterministic rule-based evaluation of job clarity, completeness, and structure.
     Returns quality_score (0-100), missing_elements, and suggestions.
     """
     desc_words = len(re.findall(r'\w+', description or ''))
+    responsibility_words = len(re.findall(r'\w+', responsibilities or ''))
     req_words = len(re.findall(r'\w+', requirements or ''))
-    total_words = desc_words + req_words
+    total_words = desc_words + responsibility_words + req_words
     tech_count = len(tech_stack or [])
 
     score = 100
@@ -162,8 +165,13 @@ def evaluate_job_quality_heuristic(
         suggestions.append("Consider adding more context about your engineering culture and day-to-day challenges.")
 
     # Responsibilities presence
-    desc_lower = (description or '').lower()
-    has_responsibilities = any(k in desc_lower for k in RESPONSIBILITY_KEYWORDS) or '\n-' in (description or '') or '\n*' in (description or '')
+    responsibility_text = responsibilities or description or ''
+    responsibility_lower = responsibility_text.lower()
+    has_responsibilities = (
+        any(k in responsibility_lower for k in RESPONSIBILITY_KEYWORDS)
+        or '\n-' in responsibility_text
+        or '\n*' in responsibility_text
+    )
     if not has_responsibilities and desc_words < 80:
         score -= 15
         missing_elements.append("Explicit responsibilities / day-to-day tasks")
@@ -189,9 +197,9 @@ def evaluate_job_quality_heuristic(
         suggestions.append("Add a few more primary tools or frameworks to your tech stack tags.")
 
     # Salary clarity
-    if not salary_min and not salary_max:
+    if not salary_min and not salary_max and not salary_negotiable:
         score -= 10
-        suggestions.append("Disclosing a salary range boosts qualified applicant volume by up to 50%.")
+        suggestions.append("Add a monthly salary range or mark the salary as negotiable.")
     elif salary_min and salary_max and salary_min > salary_max:
         score -= 15
         missing_elements.append("Valid salary range")
@@ -226,6 +234,8 @@ def audit_job_quality_and_safety(
     company_id: Optional[int] = None,
     exclude_job_id: Optional[int] = None,
     use_ai: bool = True,
+    responsibilities: Optional[str] = None,
+    salary_negotiable: bool = False,
 ) -> Dict[str, Any]:
     """
     Comprehensive audit combining:
@@ -234,7 +244,10 @@ def audit_job_quality_and_safety(
     3. Completeness & quality scoring
     4. Optional Gemini AI deep analysis
     """
-    combined_text = f"{title}\n\n{description}\n\n{requirements}\n\nLocation: {location or ''}"
+    combined_text = (
+        f"{title}\n\n{description}\n\nResponsibilities:\n{responsibilities or ''}"
+        f"\n\n{requirements}\n\nLocation: {location or ''}"
+    )
 
     # 1. Duplicate check removed — employers can post similar or multiple positions
     duplicate_flag = None
@@ -251,6 +264,8 @@ def audit_job_quality_and_safety(
         salary_min=salary_min,
         salary_max=salary_max,
         location=location,
+        responsibilities=responsibilities,
+        salary_negotiable=salary_negotiable,
     )
 
     quality_score = heuristic_res["quality_score"]
@@ -286,6 +301,9 @@ Location: {location}
 Tech Stack: {tech_stack}
 Description:
 {description}
+
+Responsibilities:
+{responsibilities or ''}
 
 Requirements:
 {requirements}
