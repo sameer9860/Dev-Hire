@@ -65,10 +65,11 @@ export function CompanyJobsClient() {
 
       const titleMatch = job.title.toLowerCase().includes(q);
       const locMatch = job.location.toLowerCase().includes(q);
+      const responsibilitiesMatch = job.responsibilities?.toLowerCase().includes(q);
       const reqMatch = job.requirements?.toLowerCase().includes(q);
       const techMatch = job.tech_stack?.some((t) => t.toLowerCase().includes(q));
 
-      return titleMatch || locMatch || reqMatch || techMatch;
+      return titleMatch || locMatch || responsibilitiesMatch || reqMatch || techMatch;
     });
 
     // Sorting logic
