@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const jobSchema = z.object({
   title: z.string().min(5, 'Title must be at least 5 characters').max(200),
   description: z.string().min(50, 'Description must be at least 50 characters'),
+  responsibilities: z.string().min(20, 'Responsibilities must be at least 20 characters'),
   requirements: z.string().min(50, 'Requirements must be at least 50 characters'),
   location: z.string().min(2),
   is_remote: z.boolean(),
@@ -11,6 +12,7 @@ export const jobSchema = z.object({
   tech_stack: z.array(z.string()).min(1, 'Add at least one technology'),
   salary_min: z.number().positive().nullable(),
   salary_max: z.number().positive().nullable(),
+  salary_negotiable: z.boolean(),
   deadline: z.string().min(1, 'Application deadline is required'),
 }).refine((data) => {
   if (data.salary_min && data.salary_max) {
