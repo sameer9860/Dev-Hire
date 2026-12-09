@@ -80,10 +80,17 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
     );
   }
 
-  const salaryDisplay =
-    job.salary_min !== null && job.salary_max !== null
-      ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} / yr`
-      : 'Not disclosed';
+  const salaryRange = job.salary_min !== null && job.salary_max !== null
+    ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} / month`
+    : job.salary_min !== null
+    ? `From ${job.salary_min.toLocaleString()} / month`
+    : job.salary_max !== null
+    ? `Up to ${job.salary_max.toLocaleString()} / month`
+    : null;
+  const salaryDisplay = [
+    salaryRange,
+    job.salary_negotiable ? 'Negotiable' : null,
+  ].filter(Boolean).join(' · ') || 'Not disclosed';
   const locationDisplay = job.is_remote
     ? 'Remote'
     : job.location
@@ -268,6 +275,13 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
               <h2 className="mb-3 text-base font-semibold text-slate-900">Job Description</h2>
               <div className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{job.description}</div>
             </section>
+
+            {job.responsibilities?.trim() && (
+              <section className="border-t border-slate-100 pt-6">
+                <h2 className="mb-3 text-base font-semibold text-slate-900">Responsibilities</h2>
+                <div className="whitespace-pre-wrap text-sm leading-6 text-slate-600">{job.responsibilities}</div>
+              </section>
+            )}
 
             <section className="border-t border-slate-100 pt-6">
               <h2 className="mb-3 text-base font-semibold text-slate-900">Requirements</h2>
