@@ -31,6 +31,7 @@ export default function PostJobPage() {
     defaultValues: {
       title: '',
       description: '',
+      responsibilities: '',
       requirements: '',
       location: '',
       is_remote: false,
@@ -39,12 +40,14 @@ export default function PostJobPage() {
       tech_stack: [],
       salary_min: null,
       salary_max: null,
+      salary_negotiable: false,
       deadline: '',
     },
   });
 
   const techStack = watch('tech_stack');
   const descriptionValue = watch('description');
+  const responsibilitiesValue = watch('responsibilities');
   const requirementsValue = watch('requirements');
 
   const handleRunAudit = () => {
@@ -57,10 +60,12 @@ export default function PostJobPage() {
       {
         title,
         description: watch('description'),
+        responsibilities: watch('responsibilities'),
         requirements: watch('requirements'),
         tech_stack: watch('tech_stack'),
         salary_min: watch('salary_min'),
         salary_max: watch('salary_max'),
+        salary_negotiable: watch('salary_negotiable'),
         location: watch('location'),
       },
       {
@@ -95,14 +100,15 @@ export default function PostJobPage() {
       {
         onSuccess: (data) => {
           setValue('description', data.description, { shouldDirty: true, shouldValidate: true });
+          setValue('responsibilities', data.responsibilities, { shouldDirty: true, shouldValidate: true });
           setValue('requirements', data.requirements, { shouldDirty: true, shouldValidate: true });
           if (data.tech_stack && data.tech_stack.length > 0) {
             setValue('tech_stack', data.tech_stack, { shouldDirty: true });
           }
           toast.success(
             data.ai_enhanced
-              ? 'Job description & tech stack auto-generated with Gemini AI! ✨'
-              : 'Job description & tech stack generated from template! ✨'
+              ? 'Job description, responsibilities & skills generated with Gemini AI! ✨'
+              : 'Job description, responsibilities & skills generated from template! ✨'
           );
         },
       }
@@ -206,7 +212,7 @@ export default function PostJobPage() {
               <label className="block text-sm font-medium text-gray-900 mb-1">Job Description *</label>
               <textarea
                 {...register('description')}
-                placeholder="Describe the role, responsibilities, and what makes this position unique..."
+                placeholder="Describe the role, its mission, and what makes this position unique..."
                 rows={5}
                 className={`w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                   errors.description ? 'border-red-500' : 'border-gray-300'
@@ -226,7 +232,32 @@ export default function PostJobPage() {
               </div>
             </div>
 
-            {/* Requirements */}
+            {/* Responsibilities */}
+            <div>
+              <label className="block text-sm font-medium text-gray-900 mb-1">Candidate Responsibilities *</label>
+              <textarea
+                {...register('responsibilities')}
+                placeholder="Describe the key duties and day-to-day work for this role..."
+                rows={4}
+                className={`w-full border rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                  errors.responsibilities ? 'border-red-500' : 'border-gray-300'
+                }`}
+              />
+              <div className="flex items-center justify-between mt-1.5">
+                {errors.responsibilities ? (
+                  <p className="text-xs text-red-500">{errors.responsibilities.message}</p>
+                ) : (
+                  <p className="text-xs text-gray-500">Minimum 20 characters</p>
+                )}
+                <span className={`text-xs tabular-nums ${
+                  (responsibilitiesValue?.length ?? 0) >= 20 ? 'text-gray-500' : 'text-gray-400'
+                }`}>
+                  {responsibilitiesValue?.length ?? 0} / 5000
+                </span>
+              </div>
+            </div>
+
+            {/* Qualifications */}
             <div>
               <label className="block text-sm font-medium text-gray-900 mb-1">Requirements *</label>
               <textarea
@@ -318,10 +349,11 @@ export default function PostJobPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {/* Salary Min */}
               <div>
-                <label className="block text-sm font-medium text-gray-900 mb-1">Minimum Salary</label>
+                <label className="block text-sm font-medium text-gray-900 mb-1">Minimum Monthly Salary (NPR)</label>
                 <input
                   {...register('salary_min', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
                   type="number"
+                  min="1"
                   placeholder="e.g., 80000"
                   className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
@@ -330,15 +362,31 @@ export default function PostJobPage() {
 
               {/* Salary Max */}
               <div>
-                <label className="block text-sm font-medium text-gray-900 mb-1">Maximum Salary</label>
+                <label className="block text-sm font-medium text-gray-900 mb-1">Maximum Monthly Salary (NPR)</label>
                 <input
                   {...register('salary_max', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
                   type="number"
+                  min="1"
                   placeholder="e.g., 120000"
                   className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
                 {errors.salary_max && <p className="text-red-500 text-xs mt-1">{errors.salary_max.message}</p>}
               </div>
+            </div>
+            <div>
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  {...register('salary_negotiable')}
+                  className="mt-0.5 h-4 w-4 rounded"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-gray-900">Salary is negotiable</span>
+                  <span className="block text-xs text-gray-500">
+                    You can leave the monthly salary range blank if compensation will be discussed with candidates.
+                  </span>
+                </span>
+              </label>
             </div>
 
             {/* Deadline */}
