@@ -99,6 +99,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      company: User;
      title: string;
      description: string;
+     responsibilities: string;
      requirements: string;
      location: string;
      is_remote: boolean;
@@ -107,6 +108,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      tech_stack: string[];
      salary_min: number | null;
      salary_max: number | null;
+     salary_negotiable: boolean;
      is_active: boolean;
      created_at: string;
      updated_at: string;
@@ -160,6 +162,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
    export interface JobFormData {
      title: string;
      description: string;
+     responsibilities: string;
      requirements: string;
      location: string;
      is_remote: boolean;
@@ -168,6 +171,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      tech_stack: string[];
      salary_min: number | null;
      salary_max: number | null;
+     salary_negotiable: boolean;
      deadline: string | null;
    }
 
@@ -403,6 +407,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
 
    export interface GenerateJobPostResponse {
      description: string;
+     responsibilities: string;
      requirements: string;
      tech_stack: string[];
      ai_enhanced: boolean;
