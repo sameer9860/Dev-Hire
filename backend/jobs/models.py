@@ -2,6 +2,8 @@
 from django.db import models
 # pyrefly: ignore [missing-import]
 from django.conf import settings
+# pyrefly: ignore [missing-import]
+from django.core.validators import MinValueValidator
 
 class Job(models.Model):
        JOB_TYPE = [
@@ -30,6 +32,21 @@ class Job(models.Model):
        is_remote = models.BooleanField(default=False)
        job_type = models.CharField(max_length=20, choices=JOB_TYPE, default='full-time')
        experience_level = models.CharField(max_length=20, choices=EXPERIENCE_LEVEL, default='junior')
+       experience_years_min = models.PositiveIntegerField(
+           null=True,
+           blank=True,
+           help_text='Minimum required years of experience (optional).',
+       )
+       experience_years_max = models.PositiveIntegerField(
+           null=True,
+           blank=True,
+           help_text='Maximum required years of experience (optional; leave blank for a single value).',
+       )
+       openings = models.PositiveIntegerField(
+           default=1,
+           validators=[MinValueValidator(1)],
+           help_text='Number of open positions for this job.',
+       )
        tech_stack = models.JSONField(default=list)  # e.g. ["Python", "React", "PostgreSQL"]
        salary_min = models.PositiveIntegerField(
            null=True,
