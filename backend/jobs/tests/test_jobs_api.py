@@ -196,3 +196,56 @@ class TestJobsAPI:
     def test_developer_cannot_view_company_own_jobs(self, auth_dev_client, sample_job):
         response = auth_dev_client.get("/api/jobs/my_jobs/")
         assert response.status_code == status.HTTP_403_FORBIDDEN
+
+    def test_job_experience_years_and_openings(self, auth_company_client):
+        base_payload = {
+            "title": "Backend Engineer",
+            "description": "Build REST APIs with Django and PostgreSQL.",
+            "requirements": "Python, Django",
+            "location": "Kathmandu",
+            "is_remote": True,
+            "job_type": "full-time",
+            "experience_level": "mid",
+            "tech_stack": ["Python", "Django"],
+        }
+
+        # Range 2-3 years and custom openings=4
+        res_range = auth_company_client.post(
+            "/api/jobs/",
+            {**base_payload, "experience_years_min": 2, "experience_years_max": 3, "openings": 4},
+            format="json",
+        )
+        assert res_range.status_code == status.HTTP_201_CREATED
+        assert res_range.data["experience_years_min"] == 2
+        assert res_range.data["experience_years_max"] == 3
+        assert res_range.data["openings"] == 4
+        assert res_range.data["experience_level"] == "mid"
+
+        # Single value (3 only) and default openings=1
+        res_single = auth_company_client.post(
+            "/api/jobs/",
+            {**base_payload, "experience_years_min": 3},
+            format="json",
+        )
+        assert res_single.status_code == status.HTTP_201_CREATED
+        assert res_single.data["experience_years_min"] == 3
+        assert res_single.data["experience_years_max"] is None
+        assert res_single.data["openings"] == 1
+
+        # Invalid range: max < min -> 400
+        res_bad_range = auth_company_client.post(
+            "/api/jobs/",
+            {**base_payload, "experience_years_min": 4, "experience_years_max": 2},
+            format="json",
+        )
+        assert res_bad_range.status_code == status.HTTP_400_BAD_REQUEST
+        assert "experience_years_max" in res_bad_range.data
+
+        # Invalid openings (< 1) -> 400
+        res_bad_openings = auth_company_client.post(
+            "/api/jobs/",
+            {**base_payload, "openings": 0},
+            format="json",
+        )
+        assert res_bad_openings.status_code == status.HTTP_400_BAD_REQUEST
+        assert "openings" in res_bad_openings.data
