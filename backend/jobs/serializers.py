@@ -42,6 +42,28 @@ class JobCreateSerializer(serializers.ModelSerializer):
             'moderator_notes',
         ]
 
+    def validate(self, attrs):
+        exp_min = attrs.get(
+            'experience_years_min',
+            getattr(self.instance, 'experience_years_min', None),
+        )
+        exp_max = attrs.get(
+            'experience_years_max',
+            getattr(self.instance, 'experience_years_max', None),
+        )
+        if exp_min is not None and exp_max is not None and exp_max < exp_min:
+            raise serializers.ValidationError({
+                'experience_years_max': 'Maximum experience years must be greater than or equal to minimum experience years.'
+            })
+
+        openings = attrs.get('openings', getattr(self.instance, 'openings', 1))
+        if openings is not None and openings < 1:
+            raise serializers.ValidationError({
+                'openings': 'Number of openings must be at least 1.'
+            })
+
+        return attrs
+
 
 class SavedJobSerializer(serializers.ModelSerializer):
     job = JobSerializer(read_only=True)
