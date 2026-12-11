@@ -27,6 +27,7 @@ SYSTEM_INSTRUCTION = (
 
 PROMPT_TEMPLATE = """Job Title: {title}
 Experience Level: {experience_level}
+Experience Years: {experience_years}
 Job Type: {job_type}
 Location: {location}
 Company Name: {company_name}
@@ -41,12 +42,32 @@ Return this JSON format:
 """
 
 
+def _format_experience_years(
+    experience_years_min: Optional[int] = None,
+    experience_years_max: Optional[int] = None,
+) -> str:
+    if experience_years_min is not None and experience_years_max is not None:
+        if experience_years_min == experience_years_max:
+            unit = "year" if experience_years_min == 1 else "years"
+            return f"{experience_years_min} {unit}"
+        return f"{experience_years_min}-{experience_years_max} years"
+    if experience_years_min is not None:
+        unit = "year" if experience_years_min == 1 else "years"
+        return f"{experience_years_min} {unit}"
+    if experience_years_max is not None:
+        unit = "year" if experience_years_max == 1 else "years"
+        return f"Up to {experience_years_max} {unit}"
+    return ""
+
+
 def _generate_fallback_job(
     title: str,
     experience_level: str,
     job_type: str,
     location: str,
     company_name: str,
+    experience_years_min: Optional[int] = None,
+    experience_years_max: Optional[int] = None,
 ) -> dict:
     """Generate structured fallback job post when Gemini is unavailable."""
     exp = experience_level.capitalize() if experience_level else "Mid-level"
@@ -89,8 +110,15 @@ def _generate_fallback_job(
         "- Participate in planning, estimation, and continuous improvement."
     )
 
+    exp_years_label = _format_experience_years(experience_years_min, experience_years_max)
+    exp_requirement = (
+        f"- {exp_years_label} of professional experience working as a {title}.\n"
+        if exp_years_label
+        else f"- Demonstrated professional experience working as a {title}.\n"
+    )
+
     requirements = (
-        f"- Demonstrated professional experience working as a {title}.\n"
+        exp_requirement +
         f"- Hands-on proficiency with {', '.join(tech[:3])} and modern development tooling.\n"
         "- Strong understanding of software design patterns, testing principles, and performance optimization.\n"
         "- Experience with version control and collaborative software development workflows.\n"
@@ -114,6 +142,8 @@ def generate_job_post(
     location: str = "",
     company_name: str = "",
     api_key: str = "",
+    experience_years_min: Optional[int] = None,
+    experience_years_max: Optional[int] = None,
 ) -> dict:
     """
     Auto-generates a job description, responsibilities, requirements, and tech stack.
@@ -141,7 +171,13 @@ def generate_job_post(
 
     if not api_key:
         return _generate_fallback_job(
-            clean_title, experience_level, job_type, location, company_name
+            clean_title,
+            experience_level,
+            job_type,
+            location,
+            company_name,
+            experience_years_min=experience_years_min,
+            experience_years_max=experience_years_max,
         )
 
     try:
@@ -149,9 +185,11 @@ def generate_job_post(
         from google.genai import types  # type: ignore
 
         client = genai.Client(api_key=api_key)
+        exp_years_text = _format_experience_years(experience_years_min, experience_years_max)
         prompt = PROMPT_TEMPLATE.format(
             title=clean_title,
             experience_level=experience_level or "Not specified",
+            experience_years=exp_years_text or "Not specified",
             job_type=job_type or "Full-time",
             location=location or "Flexible / Remote",
             company_name=company_name or "Our Company",
@@ -201,5 +239,11 @@ def generate_job_post(
         logger.warning("Gemini job post generation failed, falling back to template: %s", exc)
 
     return _generate_fallback_job(
-        clean_title, experience_level, job_type, location, company_name
+        clean_title,
+        experience_level,
+        job_type,
+        location,
+        company_name,
+        experience_years_min=experience_years_min,
+        experience_years_max=experience_years_max,
     )
