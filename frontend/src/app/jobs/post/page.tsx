@@ -37,6 +37,9 @@ export default function PostJobPage() {
       is_remote: false,
       job_type: 'full-time',
       experience_level: 'mid',
+      experience_years_min: null,
+      experience_years_max: null,
+      openings: 1,
       tech_stack: [],
       salary_min: null,
       salary_max: null,
@@ -94,6 +97,8 @@ export default function PostJobPage() {
       {
         title,
         experience_level: watch('experience_level'),
+        experience_years_min: watch('experience_years_min'),
+        experience_years_max: watch('experience_years_max'),
         job_type: watch('job_type'),
         location: watch('location'),
       },
@@ -326,13 +331,60 @@ export default function PostJobPage() {
                 {errors.experience_level && <p className="text-red-500 text-xs mt-1">{errors.experience_level.message}</p>}
               </div>
 
-              {/* Remote */}
+              {/* Openings */}
               <div>
-                <label className="flex items-center gap-2 cursor-pointer mt-7">
-                  <input type="checkbox" {...register('is_remote')} className="w-4 h-4 rounded" />
-                  <span className="text-sm font-medium text-gray-900">Remote Position</span>
-                </label>
+                <label className="block text-sm font-medium text-gray-900 mb-1">Number of Openings *</label>
+                <input
+                  {...register('openings', {
+                    setValueAs: (v) => (v === '' || Number.isNaN(Number(v)) ? 1 : Number(v)),
+                  })}
+                  type="number"
+                  min="1"
+                  placeholder="1"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                {errors.openings && <p className="text-red-500 text-xs mt-1">{errors.openings.message}</p>}
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              {/* Experience Years Min */}
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-1">Min Experience (Years)</label>
+                <input
+                  {...register('experience_years_min', {
+                    setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+                  })}
+                  type="number"
+                  min="0"
+                  placeholder="e.g., 2 (or 3 for 3 yrs only)"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                {errors.experience_years_min && <p className="text-red-500 text-xs mt-1">{errors.experience_years_min.message}</p>}
+              </div>
+
+              {/* Experience Years Max */}
+              <div>
+                <label className="block text-sm font-medium text-gray-900 mb-1">Max Experience (Years)</label>
+                <input
+                  {...register('experience_years_max', {
+                    setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+                  })}
+                  type="number"
+                  min="0"
+                  placeholder="e.g., 3 (leave blank for single value)"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+                {errors.experience_years_max && <p className="text-red-500 text-xs mt-1">{errors.experience_years_max.message}</p>}
+              </div>
+            </div>
+
+            {/* Remote */}
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" {...register('is_remote')} className="w-4 h-4 rounded" />
+                <span className="text-sm font-medium text-gray-900">Remote Position</span>
+              </label>
             </div>
 
             {/* Tech Stack */}
