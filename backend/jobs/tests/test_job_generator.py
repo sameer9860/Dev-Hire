@@ -100,3 +100,23 @@ class TestGenerateJobPostEndpoint:
             "title": "   ",
         })
         assert res.status_code == status.HTTP_400_BAD_REQUEST
+
+    def test_generate_with_experience_years_fallback(self):
+        from jobs.job_generator import generate_job_post
+
+        res_range = generate_job_post(
+            title="Python Developer",
+            experience_level="mid",
+            experience_years_min=2,
+            experience_years_max=3,
+            api_key="",
+        )
+        assert "2-3 years" in res_range["requirements"]
+
+        res_single = generate_job_post(
+            title="Python Developer",
+            experience_level="mid",
+            experience_years_min=3,
+            api_key="",
+        )
+        assert "3 years" in res_single["requirements"]
