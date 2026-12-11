@@ -105,6 +105,9 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      is_remote: boolean;
      job_type: JobType;
      experience_level: ExperienceLevel;
+     experience_years_min?: number | null;
+     experience_years_max?: number | null;
+     openings?: number;
      tech_stack: string[];
      salary_min: number | null;
      salary_max: number | null;
@@ -168,6 +171,9 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      is_remote: boolean;
      job_type: JobType;
      experience_level: ExperienceLevel;
+     experience_years_min?: number | null;
+     experience_years_max?: number | null;
+     openings?: number;
      tech_stack: string[];
      salary_min: number | null;
      salary_max: number | null;
@@ -401,6 +407,8 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
    export interface GenerateJobPostRequest {
      title: string;
      experience_level?: string;
+     experience_years_min?: number | null;
+     experience_years_max?: number | null;
      job_type?: string;
      location?: string;
    }
