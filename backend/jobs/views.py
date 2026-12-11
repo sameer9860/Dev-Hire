@@ -307,6 +307,17 @@ class JobViewSet(viewsets.ModelViewSet):
         experience_level = request.data.get('experience_level', '')
         job_type = request.data.get('job_type', '')
         location = request.data.get('location', '')
+        raw_exp_min = request.data.get('experience_years_min')
+        raw_exp_max = request.data.get('experience_years_max')
+        try:
+            experience_years_min = int(raw_exp_min) if raw_exp_min not in (None, '') else None
+        except (TypeError, ValueError):
+            experience_years_min = None
+        try:
+            experience_years_max = int(raw_exp_max) if raw_exp_max not in (None, '') else None
+        except (TypeError, ValueError):
+            experience_years_max = None
+
         company_name = getattr(request.user, 'company_name', '') or request.user.username
         gemini_api_key = getattr(settings, 'GEMINI_API_KEY', '')
 
@@ -319,6 +330,8 @@ class JobViewSet(viewsets.ModelViewSet):
                 location=location,
                 company_name=company_name,
                 api_key=gemini_api_key,
+                experience_years_min=experience_years_min,
+                experience_years_max=experience_years_max,
             )
             return Response(result, status=status.HTTP_200_OK)
         except Exception as e:
