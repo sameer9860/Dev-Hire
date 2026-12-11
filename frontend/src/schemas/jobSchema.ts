@@ -9,12 +9,20 @@ export const jobSchema = z.object({
   is_remote: z.boolean(),
   job_type: z.enum(['full-time', 'part-time', 'contract', 'internship']),
   experience_level: z.enum(['junior', 'mid', 'senior']),
+  experience_years_min: z.number().int().min(0, 'Min years cannot be negative').nullable(),
+  experience_years_max: z.number().int().min(0, 'Max years cannot be negative').nullable(),
+  openings: z.number().int().min(1, 'At least 1 opening is required'),
   tech_stack: z.array(z.string()).min(1, 'Add at least one technology'),
   salary_min: z.number().positive().nullable(),
   salary_max: z.number().positive().nullable(),
   salary_negotiable: z.boolean(),
   deadline: z.string().min(1, 'Application deadline is required'),
 }).refine((data) => {
+  if (data.experience_years_min !== null && data.experience_years_max !== null) {
+    return data.experience_years_max >= data.experience_years_min;
+  }
+  return true;
+}, { message: 'Max experience years must be greater than or equal to min', path: ['experience_years_max'] }).refine((data) => {
   if (data.salary_min && data.salary_max) {
     return data.salary_max > data.salary_min;
   }
