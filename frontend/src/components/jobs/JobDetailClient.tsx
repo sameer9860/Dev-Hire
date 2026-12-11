@@ -111,6 +111,18 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
       })
     : null;
 
+  const experienceYearsDisplay = (() => {
+    const min = job.experience_years_min;
+    const max = job.experience_years_max;
+    if (min != null && max != null) {
+      if (min === max) return `${min} ${min === 1 ? 'year' : 'years'}`;
+      return `${min}–${max} years`;
+    }
+    if (min != null) return `${min} ${min === 1 ? 'year' : 'years'}`;
+    if (max != null) return `Up to ${max} ${max === 1 ? 'year' : 'years'}`;
+    return null;
+  })();
+
   const safetyFlags = job.safety_flags?.filter((flag) => flag.type !== 'potential_duplicate') ?? [];
   const jobFacts = [
     { label: 'Offered Salary', value: salaryDisplay, icon: <span className="text-xs font-bold">रु</span> },
@@ -121,6 +133,10 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
       value: EXPERIENCE_LABELS[job.experience_level] ?? job.experience_level,
       icon: <GraduationCap className="h-4 w-4" aria-hidden="true" />,
     },
+    ...(experienceYearsDisplay
+      ? [{ label: 'Experience', value: experienceYearsDisplay, icon: <GraduationCap className="h-4 w-4" aria-hidden="true" /> }]
+      : []),
+    { label: 'Openings', value: `${job.openings ?? 1}`, icon: <Users className="h-4 w-4" aria-hidden="true" /> },
     { label: 'Applicants', value: `${job.application_count}`, icon: <Users className="h-4 w-4" aria-hidden="true" /> },
     ...(deadlineDate ? [{ label: 'Deadline', value: deadlineDate, icon: <CalendarDays className="h-4 w-4" aria-hidden="true" /> }] : []),
   ];
