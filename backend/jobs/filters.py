@@ -9,7 +9,8 @@ class JobFilter(django_filters.FilterSet):
        experience_level = django_filters.ChoiceFilter(choices=Job.EXPERIENCE_LEVEL)
        moderation_status = django_filters.ChoiceFilter(choices=Job.MODERATION_STATUS)
        is_flagged_for_review = django_filters.BooleanFilter()
+       company = django_filters.NumberFilter(field_name='company_id')
 
        class Meta:
            model = Job
-           fields = ['is_remote', 'job_type', 'experience_level', 'salary_min', 'salary_max', 'moderation_status', 'is_flagged_for_review']
+           fields = ['is_remote', 'job_type', 'experience_level', 'salary_min', 'salary_max', 'moderation_status', 'is_flagged_for_review', 'company']
