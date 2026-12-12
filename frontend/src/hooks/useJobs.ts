@@ -3,13 +3,14 @@ import api from '@/lib/api';
 import type { Job, JobFormData, JobFilters, PaginatedResponse, MatchScoreResult, RankedApplicantsResponse, GenerateJobPostRequest, GenerateJobPostResponse } from '@/types/api';
 import { toast } from 'sonner';
 
-export function useJobs(filters: JobFilters = {}) {
+export function useJobs(filters: JobFilters = {}, enabled = true) {
   return useQuery<PaginatedResponse<Job>>({
     queryKey: ['jobs', filters],
     queryFn: async () => {
       const { data } = await api.get('/jobs/', { params: filters });
       return data;
     },
+    enabled,
   });
 }
 
