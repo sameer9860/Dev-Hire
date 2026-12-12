@@ -244,6 +244,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
      salary_max: number;
      page: number;
      ordering: string;
+     company: number;
    }>; 
 
    // Auth request/response shapes
