@@ -249,3 +249,33 @@ class TestJobsAPI:
         )
         assert res_bad_openings.status_code == status.HTTP_400_BAD_REQUEST
         assert "openings" in res_bad_openings.data
+
+    def test_filter_jobs_by_company(self, auth_dev_client, company_user, django_user_model):
+        other_company = django_user_model.objects.create_user(
+            username="other_co",
+            email="other@co.com",
+            password="Password123!",
+            role="company",
+            company_name="Other Co",
+        )
+        j1 = Job.objects.create(
+            company=company_user,
+            title="Company 1 Job",
+            description="Build backend services",
+            requirements="Python",
+            location="Remote",
+        )
+        j2 = Job.objects.create(
+            company=other_company,
+            title="Company 2 Job",
+            description="Build frontend services",
+            requirements="React",
+            location="Remote",
+        )
+
+        res = auth_dev_client.get(f"/api/jobs/?company={company_user.id}")
+        assert res.status_code == status.HTTP_200_OK
+        items = res.data["results"] if isinstance(res.data, dict) and "results" in res.data else res.data
+        titles = [item["title"] for item in items]
+        assert j1.title in titles
+        assert j2.title not in titles
