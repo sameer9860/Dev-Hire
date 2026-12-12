@@ -3,14 +3,16 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useJob } from '@/hooks/useJobs';
+import { useJob, useJobs } from '@/hooks/useJobs';
 import { useMe } from '@/hooks/useAuth';
 import { useMyApplications } from '@/hooks/useApplications';
 import { useToggleBookmark } from '@/hooks/useBookmarks';
 import { ApplyModal } from '@/components/jobs/ApplyModal';
+import { JobCard } from '@/components/jobs/JobCard';
 import { JobDetailSkeleton } from '@/components/jobs/JobDetailSkeleton';
 import { MatchScoreBadge } from '@/components/jobs/MatchScoreBadge';
 import {
+  ArrowLeft,
   Bookmark,
   ShieldCheck,
   AlertTriangle,
@@ -45,6 +47,13 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
   const isLoggedIn = typeof window !== 'undefined' && !!localStorage.getItem('access_token');
   const isDeveloper = meData?.role === 'developer';
   const isCompany = meData?.role === 'company';
+  const embedded = showFullPageLink;
+
+  const { data: companyJobsData } = useJobs(
+    { company: job?.company?.id },
+    !embedded && !isCompany && !!job?.company?.id
+  );
+  const otherCompanyJobs = (companyJobsData?.results ?? []).filter((item) => item.id !== jobId);
 
   // Only developers have "my applications"; companies get all applicants for their jobs
   // from the same endpoint, so never use it for already-applied checks.
@@ -142,11 +151,21 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
   ];
 
   /* ───── Page ───── */
-  const embedded = showFullPageLink;
   return (
     <div className={embedded ? 'bg-transparent pb-8' : 'min-h-screen bg-slate-50/30 pb-16'}>
       <header className={embedded ? 'rounded-2xl border border-slate-100 bg-white py-6' : 'border-b border-slate-100 bg-white py-6'}>
         <div className={embedded ? 'px-5' : 'container mx-auto max-w-7xl px-4'}>
+          {!embedded && (
+            <div className="mb-4">
+              <Link
+                href={isCompany ? '/dashboard/company/jobs' : '/jobs'}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                {isCompany ? 'Back to All Jobs' : 'Back to Find Opportunities'}
+              </Link>
+            </div>
+          )}
           <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
             <div className="flex min-w-0 flex-1 items-start gap-3">
               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
@@ -331,12 +350,15 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                 {job.company.company_size && (
                   <p className="text-slate-500">{job.company.company_size} employees</p>
                 )}
+                {job.company.bio?.trim() && (
+                  <p className="line-clamp-2 pt-1 text-slate-600">{job.company.bio}</p>
+                )}
                 {job.company.company_website && (
                   <a
                     href={job.company.company_website}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-block text-zinc-900 hover:underline"
+                    className="inline-block pt-1 text-zinc-900 hover:underline"
                   >
                     Visit website
                   </a>
@@ -355,6 +377,33 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
             </div>
           </div>
         </div>
+
+        {!embedded && !isCompany && otherCompanyJobs.length > 0 && (
+          <section className="mt-10">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">
+                More Jobs from {job.company.company_name || job.company.username}
+              </h2>
+              <Link
+                href={`/profile/${job.company.username}`}
+                className="text-xs font-semibold text-slate-600 hover:text-slate-900 hover:underline"
+              >
+                View company profile →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {otherCompanyJobs.map((otherJob, index) => (
+                <Link
+                  key={otherJob.id}
+                  href={`/jobs/${otherJob.id}`}
+                  className="block transition-transform duration-200 hover:scale-[1.01]"
+                >
+                  <JobCard job={otherJob} index={index} />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Application Modal */}
