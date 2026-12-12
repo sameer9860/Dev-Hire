@@ -12,6 +12,12 @@ import { toast } from 'sonner';
 import type { JobAuditResult } from '@/types/api';
 import { useState } from 'react';
 
+function toNullableNumber(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null;
+  const num = Number(value);
+  return Number.isNaN(num) ? null : num;
+}
+
 export default function PostJobPage() {
   const router = useRouter();
   const { data: user, isLoading: userLoading } = useMe();
@@ -353,7 +359,7 @@ export default function PostJobPage() {
                 <label className="block text-sm font-medium text-gray-900 mb-1">Min Experience (Years)</label>
                 <input
                   {...register('experience_years_min', {
-                    setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+                    setValueAs: toNullableNumber,
                   })}
                   type="number"
                   min="0"
@@ -368,7 +374,7 @@ export default function PostJobPage() {
                 <label className="block text-sm font-medium text-gray-900 mb-1">Max Experience (Years)</label>
                 <input
                   {...register('experience_years_max', {
-                    setValueAs: (v) => (v === '' || v === null ? null : Number(v)),
+                    setValueAs: toNullableNumber,
                   })}
                   type="number"
                   min="0"
@@ -403,7 +409,7 @@ export default function PostJobPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-900 mb-1">Minimum Monthly Salary (NPR)</label>
                 <input
-                  {...register('salary_min', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
+                  {...register('salary_min', { setValueAs: toNullableNumber })}
                   type="number"
                   min="1"
                   placeholder="e.g., 80000"
@@ -416,7 +422,7 @@ export default function PostJobPage() {
               <div>
                 <label className="block text-sm font-medium text-gray-900 mb-1">Maximum Monthly Salary (NPR)</label>
                 <input
-                  {...register('salary_max', { setValueAs: (v) => (v === '' ? null : Number(v)) })}
+                  {...register('salary_max', { setValueAs: toNullableNumber })}
                   type="number"
                   min="1"
                   placeholder="e.g., 120000"
