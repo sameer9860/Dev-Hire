@@ -1,5 +1,7 @@
 # pyrefly: ignore [missing-import]
 from rest_framework import serializers
+# pyrefly: ignore [missing-import]
+from django.utils import timezone
 from .models import Application
 from jobs.serializers import JobSerializer
 from accounts.serializers import UserSerializer
@@ -23,11 +25,21 @@ class ApplicationCreateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         request = self.context.get('request')
+        job = attrs.get('job')
+
         if request and request.user:
             user = request.user
-            job = attrs.get('job')
-            if Application.objects.filter(developer=user, job=job).exists():
+            if getattr(user, 'role', None) != 'developer':
+                raise serializers.ValidationError("Only developer accounts can apply to jobs.")
+            if job and Application.objects.filter(developer=user, job=job).exists():
                 raise serializers.ValidationError("You have already applied for this job.")
+
+        if job:
+            if not job.is_active or job.moderation_status == 'rejected':
+                raise serializers.ValidationError("This job is no longer accepting applications.")
+            if job.deadline and job.deadline < timezone.localdate():
+                raise serializers.ValidationError("The application deadline for this job has passed.")
+
         return attrs
 
 class ApplicationStatusSerializer(serializers.ModelSerializer):
