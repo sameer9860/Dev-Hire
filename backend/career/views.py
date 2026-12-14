@@ -51,13 +51,28 @@ class CareerViewSet(viewsets.ViewSet):
             return err
 
         target_role = (request.data.get('target_role') or '').strip()
-        duration_days = int(request.data.get('duration_days') or 30)
-
         if not target_role:
             return Response(
                 {"detail": "target_role is required."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if len(target_role) > 200:
+            return Response(
+                {"detail": "target_role cannot exceed 200 characters."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_duration = request.data.get('duration_days')
+        if raw_duration in (None, ''):
+            duration_days = 30
+        else:
+            try:
+                duration_days = int(raw_duration)
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "duration_days must be 30, 60, or 90."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
         if duration_days not in (30, 60, 90):
             duration_days = 30
 
