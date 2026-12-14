@@ -126,6 +126,11 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({field_name: f'{field_name.replace("_", " ").capitalize()} cannot contain spaces.'})
         return value
 
+    def validate_role(self, value):
+        if value not in ('developer', 'company'):
+            raise serializers.ValidationError("Role must be either 'developer' or 'company'.")
+        return value
+
     def validate_username(self, value):
         value = self._reject_spaces(value, 'username')
         from .password_rules import password_charset_ok, USERNAME_CHARSET_ERROR
@@ -228,6 +233,37 @@ class DeveloperProfileSerializer(serializers.ModelSerializer):
             'education', 'experience', 'projects', 'achievements', 'training', 'languages',
         ]
         read_only_fields = ['id', 'username', 'email', 'role']
+
+    def validate_skills(self, value):
+        if value is None:
+            return value
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Skills must be a list of strings.')
+        cleaned = []
+        for item in value:
+            if not isinstance(item, str) or not item.strip():
+                raise serializers.ValidationError('Each skill must be a non-empty string.')
+            cleaned.append(item.strip())
+        return cleaned
+
+    def _validate_optional_http_url(self, value, field_label):
+        if not value:
+            return value
+        value = value.strip()
+        if any(ch.isspace() for ch in value):
+            raise serializers.ValidationError(f'{field_label} cannot contain spaces.')
+        if not (value.startswith('http://') or value.startswith('https://')):
+            raise serializers.ValidationError(f'{field_label} must start with http:// or https://.')
+        return value
+
+    def validate_github_url(self, value):
+        return self._validate_optional_http_url(value, 'GitHub URL')
+
+    def validate_portfolio_url(self, value):
+        return self._validate_optional_http_url(value, 'Portfolio URL')
+
+    def validate_resume_url(self, value):
+        return self._validate_optional_http_url(value, 'Resume URL')
 
     def update(self, instance, validated_data):
         social_links = validated_data.get('social_links')
