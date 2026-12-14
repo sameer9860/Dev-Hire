@@ -407,3 +407,28 @@ class TestAuthenticationAPI:
         log.refresh_from_db()
         assert log.is_read is True
 
+    def test_register_rejects_admin_role_and_validates_dev_profile_urls(
+        self, api_client, auth_dev_client
+    ):
+        res_admin = api_client.post(
+            "/api/auth/register/",
+            {
+                "username": "fakeadmin1",
+                "email": "fakeadmin1@example.com",
+                "password": "StrongPassword123!",
+                "password2": "StrongPassword123!",
+                "role": "admin",
+            },
+            format="json",
+        )
+        assert res_admin.status_code == status.HTTP_400_BAD_REQUEST
+        assert "role" in res_admin.data
+
+        res_url = auth_dev_client.patch(
+            "/api/auth/profile/",
+            {"github_url": "not-a-url", "skills": ["Python"]},
+            format="json",
+        )
+        assert res_url.status_code == status.HTTP_400_BAD_REQUEST
+        assert "github_url" in res_url.data
+
