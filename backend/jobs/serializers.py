@@ -1,6 +1,7 @@
 # pyrefly: ignore [missing-import]
 from rest_framework import serializers
 # pyrefly: ignore [missing-import]
+from django.utils import timezone
 from .models import Job, SavedJob
 from accounts.serializers import UserSerializer
 
@@ -42,7 +43,34 @@ class JobCreateSerializer(serializers.ModelSerializer):
             'moderator_notes',
         ]
 
+    def validate_title(self, value):
+        clean = (value or '').strip()
+        if len(clean) < 5:
+            raise serializers.ValidationError('Title must be at least 5 characters.')
+        return clean
+
+    def validate_tech_stack(self, value):
+        if not isinstance(value, list) or not [str(t).strip() for t in value if str(t).strip()]:
+            raise serializers.ValidationError('Add at least one technology.')
+        return [str(t).strip() for t in value if str(t).strip()]
+
+    def validate_deadline(self, value):
+        if value is not None and value <= timezone.localdate():
+            raise serializers.ValidationError('Deadline must be in the future.')
+        return value
+
     def validate(self, attrs):
+        salary_min = attrs.get('salary_min', getattr(self.instance, 'salary_min', None))
+        salary_max = attrs.get('salary_max', getattr(self.instance, 'salary_max', None))
+        if salary_min is not None and salary_min <= 0:
+            raise serializers.ValidationError({'salary_min': 'Minimum salary must be greater than 0.'})
+        if salary_max is not None and salary_max <= 0:
+            raise serializers.ValidationError({'salary_max': 'Maximum salary must be greater than 0.'})
+        if salary_min is not None and salary_max is not None and salary_max <= salary_min:
+            raise serializers.ValidationError({
+                'salary_max': 'Maximum salary must be greater than minimum salary.'
+            })
+
         exp_min = attrs.get(
             'experience_years_min',
             getattr(self.instance, 'experience_years_min', None),
