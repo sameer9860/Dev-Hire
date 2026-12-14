@@ -291,14 +291,16 @@ class CopilotViewSet(viewsets.ViewSet):
         if err:
             return err
 
-        app_id = request.data.get("application_id")
-        subject = (request.data.get("subject") or "").strip()
-        body = (request.data.get("body") or "").strip()
+        from .serializers import CopilotSendDraftSerializer
+        serializer = CopilotSendDraftSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        if not app_id:
-            return Response({"detail": "application_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        app_id = serializer.validated_data["application_id"]
+        subject = (serializer.validated_data.get("subject") or "").strip()
+        body = serializer.validated_data["body"].strip()
         if not body:
-            return Response({"detail": "Message body is required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"body": ["Message body is required."]}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             app = Application.objects.select_related("developer", "job").get(
