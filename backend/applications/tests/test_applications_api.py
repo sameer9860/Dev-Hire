@@ -90,3 +90,48 @@ class TestApplicationsAPI:
         assert log is not None
         assert "shortlisted" in log.message.lower()
 
+    def test_cannot_apply_as_company_or_to_closed_or_expired_job(
+        self, auth_company_client, auth_dev_client, company_user
+    ):
+        from datetime import timedelta
+        from django.utils import timezone
+        from jobs.models import Job
+
+        open_job = Job.objects.create(
+            company=company_user,
+            title="Open Role",
+            description="Open job",
+            requirements="Python",
+            location="Remote",
+            is_active=True,
+        )
+        closed_job = Job.objects.create(
+            company=company_user,
+            title="Closed Role",
+            description="Closed job",
+            requirements="Python",
+            location="Remote",
+            is_active=False,
+        )
+        expired_job = Job.objects.create(
+            company=company_user,
+            title="Expired Role",
+            description="Expired job",
+            requirements="Python",
+            location="Remote",
+            is_active=True,
+            deadline=timezone.localdate() - timedelta(days=1),
+        )
+
+        # Company cannot apply
+        res_co = auth_company_client.post("/api/applications/", {"job": open_job.id}, format="json")
+        assert res_co.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Developer cannot apply to inactive job
+        res_closed = auth_dev_client.post("/api/applications/", {"job": closed_job.id}, format="json")
+        assert res_closed.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Developer cannot apply to expired job
+        res_expired = auth_dev_client.post("/api/applications/", {"job": expired_job.id}, format="json")
+        assert res_expired.status_code == status.HTTP_400_BAD_REQUEST
+
