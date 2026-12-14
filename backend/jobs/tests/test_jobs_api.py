@@ -279,3 +279,40 @@ class TestJobsAPI:
         titles = [item["title"] for item in items]
         assert j1.title in titles
         assert j2.title not in titles
+
+    def test_job_server_side_validation_rules(self, auth_company_client):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        base = {
+            "title": "Senior Backend Engineer",
+            "description": "Build scalable REST APIs.",
+            "requirements": "Python, Django",
+            "location": "Remote",
+            "tech_stack": ["Python", "Django"],
+        }
+
+        # Short title (< 5 chars) -> 400
+        res_title = auth_company_client.post("/api/jobs/", {**base, "title": "Dev"}, format="json")
+        assert res_title.status_code == status.HTTP_400_BAD_REQUEST
+        assert "title" in res_title.data
+
+        # Empty tech_stack -> 400
+        res_stack = auth_company_client.post("/api/jobs/", {**base, "tech_stack": []}, format="json")
+        assert res_stack.status_code == status.HTTP_400_BAD_REQUEST
+        assert "tech_stack" in res_stack.data
+
+        # salary_max <= salary_min -> 400
+        res_sal = auth_company_client.post(
+            "/api/jobs/",
+            {**base, "salary_min": 100000, "salary_max": 80000},
+            format="json",
+        )
+        assert res_sal.status_code == status.HTTP_400_BAD_REQUEST
+        assert "salary_max" in res_sal.data
+
+        # Past deadline -> 400
+        past = (timezone.localdate() - timedelta(days=1)).isoformat()
+        res_deadline = auth_company_client.post("/api/jobs/", {**base, "deadline": past}, format="json")
+        assert res_deadline.status_code == status.HTTP_400_BAD_REQUEST
+        assert "deadline" in res_deadline.data
