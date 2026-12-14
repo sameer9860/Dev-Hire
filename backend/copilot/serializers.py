@@ -38,3 +38,9 @@ class CopilotDraftMessageSerializer(serializers.Serializer):
         default='interview_invite',
     )
     extra_details = serializers.CharField(max_length=1000, required=False, allow_blank=True)
+
+
+class CopilotSendDraftSerializer(serializers.Serializer):
+    application_id = serializers.IntegerField(required=True)
+    subject = serializers.CharField(max_length=255, required=False, allow_blank=True, default='')
+    body = serializers.CharField(required=True, allow_blank=False)
