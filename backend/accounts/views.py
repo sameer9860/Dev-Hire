@@ -1233,6 +1233,29 @@ class ContactCreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        from django.core.validators import validate_email as django_validate_email
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            django_validate_email(email)
+        except DjangoValidationError:
+            return Response(
+                {'email': ['Enter a valid email address.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        valid_categories = {choice[0] for choice in ContactMessage.CATEGORY_CHOICES}
+        if category not in valid_categories:
+            return Response(
+                {'category': [f'Invalid category. Choose from: {", ".join(sorted(valid_categories))}.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if len(subject) > 255:
+            return Response(
+                {'subject': ['Subject cannot exceed 255 characters.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         contact_msg = ContactMessage.objects.create(
             user=request.user if (request.user and request.user.is_authenticated) else None,
             name=name,
