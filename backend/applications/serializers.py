@@ -16,7 +16,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
         read_only_fields = ['developer', 'applied_at', 'updated_at']
 
 class ApplicationCreateSerializer(serializers.ModelSerializer):
-    cover_letter = serializers.CharField(required=False, allow_blank=True, default='')
+    cover_letter = serializers.CharField(required=False, allow_blank=True, default='', max_length=2000)
 
     class Meta:
         model = Application
