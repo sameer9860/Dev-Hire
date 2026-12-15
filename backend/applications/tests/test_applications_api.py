@@ -135,3 +135,12 @@ class TestApplicationsAPI:
         res_expired = auth_dev_client.post("/api/applications/", {"job": expired_job.id}, format="json")
         assert res_expired.status_code == status.HTTP_400_BAD_REQUEST
 
+        # Developer cover_letter > 2000 chars -> 400
+        res_long_cl = auth_dev_client.post(
+            "/api/applications/",
+            {"job": open_job.id, "cover_letter": "x" * 2001},
+            format="json",
+        )
+        assert res_long_cl.status_code == status.HTTP_400_BAD_REQUEST
+        assert "cover_letter" in res_long_cl.data
+
