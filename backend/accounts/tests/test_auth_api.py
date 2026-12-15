@@ -432,3 +432,50 @@ class TestAuthenticationAPI:
         assert res_url.status_code == status.HTTP_400_BAD_REQUEST
         assert "github_url" in res_url.data
 
+    def test_remaining_server_side_validations(self, api_client, auth_dev_client, auth_company_client):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # Username too short (< 3)
+        res_short_user = api_client.post(
+            "/api/auth/register/",
+            {
+                "username": "ab",
+                "email": "ab@example.com",
+                "password": "StrongPassword123!",
+                "password2": "StrongPassword123!",
+                "role": "developer",
+            },
+            format="json",
+        )
+        assert res_short_user.status_code == status.HTTP_400_BAD_REQUEST
+        assert "username" in res_short_user.data
+
+        # Developer bio > 2000 chars
+        res_dev_bio = auth_dev_client.patch(
+            "/api/auth/profile/",
+            {"bio": "a" * 2001},
+            format="json",
+        )
+        assert res_dev_bio.status_code == status.HTTP_400_BAD_REQUEST
+        assert "bio" in res_dev_bio.data
+
+        # Company bio > 500 chars and invalid company_email
+        res_co = auth_company_client.patch(
+            "/api/auth/profile/",
+            {"bio": "b" * 501, "company_email": "bad-email"},
+            format="json",
+        )
+        assert res_co.status_code == status.HTTP_400_BAD_REQUEST
+        assert "bio" in res_co.data
+        assert "company_email" in res_co.data
+
+        # File upload rejects unsupported extension (.exe)
+        bad_file = SimpleUploadedFile("malware.exe", b"MZ", content_type="application/octet-stream")
+        res_upload = auth_dev_client.post("/api/auth/upload/", {"file": bad_file}, format="multipart")
+        assert res_upload.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Company photo upload rejects non-image (.pdf)
+        bad_photo = SimpleUploadedFile("doc.pdf", b"%PDF-1.4", content_type="application/pdf")
+        res_photo = auth_company_client.post("/api/auth/company-photos/", {"file": bad_photo}, format="multipart")
+        assert res_photo.status_code == status.HTTP_400_BAD_REQUEST
+
