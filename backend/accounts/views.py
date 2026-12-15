@@ -384,6 +384,14 @@ class CompanyPhotoUploadView(APIView):
         if uploaded_file.size > 1 * 1024 * 1024:
             return Response({'detail': 'Each photo must be smaller than 1MB.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        import os
+        ext = os.path.splitext(uploaded_file.name or '')[1].lower()
+        if ext not in {'.jpg', '.jpeg', '.png', '.webp', '.gif'}:
+            return Response(
+                {'detail': 'Only image files (JPG, PNG, WebP, GIF) are allowed for company photos.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         from .storage import save_file_to_supabase_or_local
         photo_url = save_file_to_supabase_or_local(uploaded_file, request=request, folder='company-photos')
         photos = list(request.user.company_photos or [])
@@ -835,7 +843,20 @@ class FileUploadView(APIView):
         uploaded_file = request.FILES.get('file')
         if not uploaded_file:
             return Response({'detail': 'No file uploaded.'}, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        max_bytes = 10 * 1024 * 1024  # 10 MB
+        if uploaded_file.size and uploaded_file.size > max_bytes:
+            return Response({'detail': 'File size must not exceed 10 MB.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        import os
+        ext = os.path.splitext(uploaded_file.name or '')[1].lower()
+        allowed_exts = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf'}
+        if ext not in allowed_exts:
+            return Response(
+                {'detail': 'Unsupported file type. Allowed types: JPG, PNG, WebP, GIF, PDF.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         file_url = save_file_to_supabase_or_local(uploaded_file, request=request)
         return Response({'url': file_url}, status=status.HTTP_201_CREATED)
 
@@ -1797,6 +1818,8 @@ class DirectMessageListView(APIView):
 
         if not body:
             return Response({'detail': 'Message body is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(subject) > 255:
+            return Response({'subject': ['Subject cannot exceed 255 characters.']}, status=status.HTTP_400_BAD_REQUEST)
 
         # Developers cannot send messages
         if sender.role == 'developer' and not (sender.is_staff or sender.is_superuser):
