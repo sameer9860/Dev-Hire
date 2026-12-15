@@ -133,6 +133,11 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_username(self, value):
         value = self._reject_spaces(value, 'username')
+        if value is not None:
+            if len(value) < 3:
+                raise serializers.ValidationError('Username must be at least 3 characters.')
+            if len(value) > 50:
+                raise serializers.ValidationError('Username cannot exceed 50 characters.')
         from .password_rules import password_charset_ok, USERNAME_CHARSET_ERROR
         if value and not password_charset_ok(value):
             raise serializers.ValidationError(USERNAME_CHARSET_ERROR)
@@ -234,6 +239,27 @@ class DeveloperProfileSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'username', 'email', 'role']
 
+    def validate_bio(self, value):
+        if value and len(value) > 2000:
+            raise serializers.ValidationError('Bio must be under 2000 characters.')
+        return value
+
+    def validate_social_links(self, value):
+        if value is None:
+            return value
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Social links must be a list of objects.')
+        for item in value:
+            if not isinstance(item, dict):
+                raise serializers.ValidationError('Each social link must be an object with platform and url.')
+            platform = (item.get('platform') or '').strip().lower()
+            url = (item.get('url') or '').strip()
+            if not platform or not url:
+                raise serializers.ValidationError('Each social link requires a platform and url.')
+            item['platform'] = platform
+            item['url'] = url
+        return value
+
     def validate_skills(self, value):
         if value is None:
             return value
@@ -290,12 +316,30 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'username', 'email', 'role']
 
+    def validate_bio(self, value):
+        if value and len(value) > 500:
+            raise serializers.ValidationError('Bio must be under 500 characters.')
+        return value
+
     def validate_company_name(self, value):
-        if value:
-            value = value.strip()
-            user = self.context['request'].user
-            if User.objects.filter(role='company', company_name__iexact=value).exclude(pk=user.pk).exists():
-                raise serializers.ValidationError('This company name is already taken.')
+        if not value or not value.strip():
+            raise serializers.ValidationError('Company name is required.')
+        value = value.strip()
+        user = self.context['request'].user
+        if User.objects.filter(role='company', company_name__iexact=value).exclude(pk=user.pk).exists():
+            raise serializers.ValidationError('This company name is already taken.')
+        return value
+
+    def validate_company_email(self, value):
+        if not value:
+            return value
+        value = value.strip()
+        from django.core.validators import validate_email as django_validate_email
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        try:
+            django_validate_email(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError('Enter a valid email address.') from exc
         return value
 
     def validate_company_website(self, value):
