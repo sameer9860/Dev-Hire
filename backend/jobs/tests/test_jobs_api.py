@@ -279,7 +279,7 @@ class TestJobsAPI:
         titles = [item["title"] for item in items]
         assert j1.title in titles
         assert j2.title not in titles
-
+  
     def test_job_server_side_validation_rules(self, auth_company_client):
         from datetime import timedelta
         from django.utils import timezone
