@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useBookmarks, useRemoveBookmark } from '@/hooks/useBookmarks';
 import type { Job, PaginatedResponse, SavedJob } from '@/types/api';
@@ -93,6 +93,11 @@ export function BookmarksPageClient() {
   const removeBookmark = useRemoveBookmark();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const bookmarks = asList(data);
 
@@ -146,7 +151,7 @@ export function BookmarksPageClient() {
     return sorted;
   }, [bookmarks, statusFilter, sortBy]);
 
-  if (isLoading) {
+  if (!mounted || isLoading) {
     return <BookmarksSkeleton />;
   }
 
