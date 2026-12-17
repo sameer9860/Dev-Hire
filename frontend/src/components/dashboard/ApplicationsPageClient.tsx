@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMyApplications } from '@/hooks/useApplications';
 import { StatusBadge } from '@/components/dashboard/StatusBadge';
@@ -24,9 +24,60 @@ function formatDate(value: string) {
   });
 }
 
+function ApplicationsSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse" aria-busy="true" aria-label="Loading applications">
+      <div className="space-y-2">
+        <div className="h-9 w-44 rounded-lg bg-zinc-200" />
+        <div className="h-4 w-80 rounded bg-zinc-100" />
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="h-8 w-24 rounded-lg bg-zinc-100" />
+        ))}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+        <div className="border-b border-zinc-200 bg-zinc-50/80 px-4 py-3.5">
+          <div className="grid grid-cols-6 gap-4">
+            <div className="h-4 w-8 rounded bg-zinc-200" />
+            <div className="h-4 w-24 rounded bg-zinc-200" />
+            <div className="h-4 w-16 rounded bg-zinc-200" />
+            <div className="h-4 w-20 rounded bg-zinc-200" />
+            <div className="h-4 w-20 rounded bg-zinc-200" />
+            <div className="h-4 w-16 rounded bg-zinc-100 ml-auto" />
+          </div>
+        </div>
+        <div className="divide-y divide-zinc-100">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="grid grid-cols-6 items-center gap-4 px-4 py-4">
+              <div className="h-4 w-5 rounded bg-zinc-100" />
+              <div className="space-y-1.5">
+                <div className="h-4 w-40 rounded bg-zinc-200" />
+                <div className="h-3 w-24 rounded bg-zinc-100" />
+              </div>
+              <div className="h-6 w-20 rounded-full bg-zinc-100" />
+              <div className="h-4 w-24 rounded bg-zinc-100" />
+              <div className="h-4 w-24 rounded bg-zinc-100" />
+              <div className="h-4 w-14 rounded bg-zinc-100 ml-auto" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ApplicationsPageClient() {
   const { data, isLoading, error } = useMyApplications();
   const [filter, setFilter] = useState<'all' | ApplicationStatus>('all');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const applications = data?.results ?? [];
 
   const filtered = useMemo(() => {
@@ -54,15 +105,8 @@ export function ApplicationsPageClient() {
     return base;
   }, [applications]);
 
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="text-center">
-          <div className="mb-4 inline-block h-10 w-10 animate-spin rounded-full border-2 border-zinc-200 border-t-zinc-900" />
-          <p className="text-sm font-medium text-zinc-600">Loading applications...</p>
-        </div>
-      </div>
-    );
+  if (!mounted || isLoading) {
+    return <ApplicationsSkeleton />;
   }
 
   if (error) {
