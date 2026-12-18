@@ -202,7 +202,7 @@ export function DeveloperDashboard() {
         </Link>
 
         <Link
-          href="/profile#achievements"
+          href="/profile/achievements"
           className="rounded-2xl border border-zinc-200 bg-white p-6 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
         >
           <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50 text-emerald-700">
