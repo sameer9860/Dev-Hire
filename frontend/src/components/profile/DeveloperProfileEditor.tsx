@@ -670,6 +670,38 @@ function DeveloperProfileForm({
                 description="Name, gender, date of birth, bio, and profile photo."
               >
                 <div className="space-y-5">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-zinc-800">Profile photo</label>
+                    <input type="hidden" {...register('avatar_url')} />
+                    <div className="flex items-center gap-4">
+                      {avatarUrlWatch ? (
+                        <div className="h-16 w-16 overflow-hidden rounded-full border border-zinc-200">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={avatarUrlWatch} alt="Profile preview" className="h-full w-full object-cover" />
+                        </div>
+                      ) : (
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-xs font-semibold text-zinc-500">
+                          Photo
+                        </div>
+                      )}
+                      <div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={onAvatarFileChange}
+                          className="hidden"
+                          id="avatar-file-upload"
+                        />
+                        <label
+                          htmlFor="avatar-file-upload"
+                          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50"
+                        >
+                          {uploadingAvatar ? 'Uploading...' : avatarUrlWatch ? 'Change photo' : 'Upload from device'}
+                        </label>
+                        {avatarUploadError && <p className="mt-1.5 text-xs text-red-500">{avatarUploadError}</p>}
+                      </div>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block text-sm font-semibold text-zinc-800">First name</label>
@@ -753,38 +785,6 @@ function DeveloperProfileForm({
                       className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 p-3 text-sm outline-none hover:bg-zinc-50 focus:ring-2 focus:ring-zinc-950"
                     />
                     {errors.bio && <p className="mt-1.5 text-xs text-red-500">{errors.bio.message}</p>}
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-zinc-800">Profile photo</label>
-                    <input type="hidden" {...register('avatar_url')} />
-                    <div className="flex items-center gap-4">
-                      {avatarUrlWatch ? (
-                        <div className="h-16 w-16 overflow-hidden rounded-full border border-zinc-200">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={avatarUrlWatch} alt="Profile preview" className="h-full w-full object-cover" />
-                        </div>
-                      ) : (
-                        <div className="flex h-16 w-16 items-center justify-center rounded-full border border-zinc-200 bg-zinc-100 text-xs font-semibold text-zinc-500">
-                          Photo
-                        </div>
-                      )}
-                      <div>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={onAvatarFileChange}
-                          className="hidden"
-                          id="avatar-file-upload"
-                        />
-                        <label
-                          htmlFor="avatar-file-upload"
-                          className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2 text-xs font-semibold text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50"
-                        >
-                          {uploadingAvatar ? 'Uploading...' : avatarUrlWatch ? 'Change photo' : 'Upload from device'}
-                        </label>
-                        {avatarUploadError && <p className="mt-1.5 text-xs text-red-500">{avatarUploadError}</p>}
-                      </div>
-                    </div>
                   </div>
                 </div>
               </ProfileSection>
