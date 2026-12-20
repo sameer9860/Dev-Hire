@@ -149,7 +149,7 @@ export default function MessagesPage() {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [conversationMessages.length]);
+  }, [selectedUserId, conversationMessages.length]);
 
   // Mark as read when opening thread
   useEffect(() => {
@@ -201,9 +201,9 @@ export default function MessagesPage() {
       </div>
 
       {/* Main messaging layout */}
-      <div className="grid h-[calc(100vh-260px)] min-h-[500px] grid-cols-1 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_2px_15px_rgba(0,0,0,0.02)] lg:grid-cols-12">
+      <div className="grid h-[calc(100dvh-16rem)] min-h-80 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-[0_2px_15px_rgba(0,0,0,0.02)] lg:h-[calc(100vh-260px)] lg:min-h-[500px] lg:grid-cols-12">
         {/* ─── Left: Thread List ─── */}
-        <div className="flex flex-col border-r border-zinc-100 lg:col-span-4">
+        <div className={`${selectedUserId !== null ? 'hidden' : 'flex'} min-h-0 flex-col border-r border-zinc-100 lg:col-span-4 lg:flex`}>
           {/* Sidebar header */}
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3.5">
             <div className="flex items-center gap-2">
@@ -274,7 +274,7 @@ export default function MessagesPage() {
           )}
 
           {/* Thread list */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-y-auto">
             {isLoading ? (
               <div className="flex items-center justify-center py-20">
                 <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
@@ -342,7 +342,7 @@ export default function MessagesPage() {
         </div>
 
         {/* ─── Right: Conversation ─── */}
-        <div className="flex flex-col lg:col-span-8">
+        <div className={`${selectedUserId === null ? 'hidden' : 'flex'} min-h-0 flex-col lg:col-span-8 lg:flex`}>
           {selectedUserId === null ? (
             /* Empty state */
             <div className="flex h-full flex-col items-center justify-center px-8 text-center">
@@ -382,7 +382,7 @@ export default function MessagesPage() {
               </div>
 
               {/* Message bubbles */}
-              <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-1">
+              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-1">
                 {conversationMessages.length === 0 ? (
                   <div className="flex h-full items-center justify-center">
                     <p className="text-sm text-zinc-400">Start the conversation by sending a message below.</p>
