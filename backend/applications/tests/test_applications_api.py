@@ -144,3 +144,63 @@ class TestApplicationsAPI:
         assert res_long_cl.status_code == status.HTTP_400_BAD_REQUEST
         assert "cover_letter" in res_long_cl.data
 
+    def test_withdraw_poke_and_delete_application_rules(
+        self, auth_dev_client, developer_user, company_user
+    ):
+        from accounts.models import ActivityLog
+        from applications.models import Application
+        from jobs.models import Job
+
+        job1 = Job.objects.create(
+            company=company_user, title="Job 1", description="Desc", requirements="Req", location="Remote"
+        )
+        job2 = Job.objects.create(
+            company=company_user, title="Job 2", description="Desc", requirements="Req", location="Remote"
+        )
+        job3 = Job.objects.create(
+            company=company_user, title="Job 3", description="Desc", requirements="Req", location="Remote"
+        )
+        job4 = Job.objects.create(
+            company=company_user, title="Job 4", description="Desc", requirements="Req", location="Remote"
+        )
+
+        app_pending = Application.objects.create(developer=developer_user, job=job1, status="pending")
+        app_reviewing = Application.objects.create(developer=developer_user, job=job2, status="reviewing")
+        app_shortlisted = Application.objects.create(developer=developer_user, job=job3, status="shortlisted")
+        app_accepted = Application.objects.create(developer=developer_user, job=job4, status="accepted")
+
+        # Poke: pending succeeds, reviewing/shortlisted fail
+        res_poke_ok = auth_dev_client.post(f"/api/applications/{app_pending.id}/poke/")
+        assert res_poke_ok.status_code == status.HTTP_200_OK
+        assert ActivityLog.objects.filter(user=company_user, action="application_poked").exists()
+
+        res_poke_rev = auth_dev_client.post(f"/api/applications/{app_reviewing.id}/poke/")
+        assert res_poke_rev.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Withdraw: reason > 500 chars -> 400
+        res_long_reason = auth_dev_client.post(
+            f"/api/applications/{app_reviewing.id}/withdraw/",
+            {"reason": "r" * 501},
+            format="json",
+        )
+        assert res_long_reason.status_code == status.HTTP_400_BAD_REQUEST
+
+        # Withdraw: reviewing succeeds and deletes from DB
+        res_withdraw_rev = auth_dev_client.post(
+            f"/api/applications/{app_reviewing.id}/withdraw/",
+            {"reason": "Accepted another offer"},
+            format="json",
+        )
+        assert res_withdraw_rev.status_code == status.HTTP_200_OK
+        assert not Application.objects.filter(pk=app_reviewing.id).exists()
+        assert ActivityLog.objects.filter(user=company_user, action="application_withdrawn").exists()
+
+        # Withdraw: shortlisted and accepted fail -> 400
+        assert auth_dev_client.post(f"/api/applications/{app_shortlisted.id}/withdraw/", {}, format="json").status_code == status.HTTP_400_BAD_REQUEST
+        assert auth_dev_client.post(f"/api/applications/{app_accepted.id}/withdraw/", {}, format="json").status_code == status.HTTP_400_BAD_REQUEST
+
+        # Delete: shortlisted fails -> 400, pending succeeds -> 204
+        assert auth_dev_client.delete(f"/api/applications/{app_shortlisted.id}/").status_code == status.HTTP_400_BAD_REQUEST
+        assert auth_dev_client.delete(f"/api/applications/{app_pending.id}/").status_code == status.HTTP_204_NO_CONTENT
+        assert not Application.objects.filter(pk=app_pending.id).exists()
+
