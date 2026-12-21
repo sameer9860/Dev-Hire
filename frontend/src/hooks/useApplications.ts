@@ -132,3 +132,63 @@ export function useGeneratePitch() {
   });
 }
 
+export function useWithdrawApplication() {
+  const queryClient = useQueryClient();
+  return useMutation<{ detail: string }, Error, { id: number; reason: string }>({
+    mutationFn: async ({ id, reason }) => {
+      const { data } = await api.post(`/applications/${id}/withdraw/`, { reason });
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['my-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['activity-log'] });
+      toast.success(data.detail || 'Application withdrawn successfully.');
+    },
+    onError: (error: any) => {
+      const errMsg =
+        error.response?.data?.detail ||
+        error.response?.data?.reason?.[0] ||
+        error.message ||
+        'Failed to withdraw application.';
+      toast.error(errMsg);
+    },
+  });
+}
+
+export function usePokeApplication() {
+  const queryClient = useQueryClient();
+  return useMutation<{ detail: string }, Error, number>({
+    mutationFn: async (id) => {
+      const { data } = await api.post(`/applications/${id}/poke/`);
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['activity-log'] });
+      toast.success(data.detail || 'Reminder sent to the company!');
+    },
+    onError: (error: any) => {
+      const errMsg = error.response?.data?.detail || error.message || 'Failed to poke application.';
+      toast.error(errMsg);
+    },
+  });
+}
+
+export function useDeleteApplication() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, number>({
+    mutationFn: async (id) => {
+      await api.delete(`/applications/${id}/`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      toast.success('Application deleted successfully.');
+    },
+    onError: (error: any) => {
+      const errMsg = error.response?.data?.detail || error.message || 'Failed to delete application.';
+      toast.error(errMsg);
+    },
+  });
+}
+
