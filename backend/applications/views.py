@@ -6,7 +6,12 @@ from rest_framework.decorators import action
 # pyrefly: ignore [missing-import]
 from rest_framework.response import Response
 from .models import Application
-from .serializers import ApplicationSerializer, ApplicationCreateSerializer, ApplicationStatusSerializer
+from .serializers import (
+    ApplicationSerializer,
+    ApplicationCreateSerializer,
+    ApplicationStatusSerializer,
+    ApplicationWithdrawSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +62,102 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
         from .email_utils import send_application_confirmation_email
         send_application_confirmation_email(application)
+
+    def destroy(self, request, *args, **kwargs):
+        application = self.get_object()
+        if application.developer_id != request.user.id:
+            return Response(
+                {'detail': 'Only the applicant can delete this application.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if application.status != 'pending':
+            return Response(
+                {'detail': 'Only pending applications can be deleted.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        application.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='withdraw')
+    def withdraw(self, request, pk=None):
+        application = self.get_object()
+        if application.developer_id != request.user.id:
+            return Response(
+                {'detail': 'Only the applicant can withdraw this application.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if application.status not in ('pending', 'reviewing'):
+            return Response(
+                {'detail': 'Only pending or reviewing applications can be withdrawn.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = ApplicationWithdrawSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reason = (serializer.validated_data.get('reason') or '').strip()
+
+        from accounts.activity import log_activity
+        company_user = application.job.company
+        job_title = application.job.title
+        job_id = application.job_id
+        dev_name = request.user.username
+
+        msg = f"{dev_name} withdrew their application for {job_title}."
+        if reason:
+            msg = f'{msg} Reason: "{reason[:120]}"'
+
+        log_activity(
+            user=company_user,
+            category='application',
+            action='application_withdrawn',
+            message=msg,
+            metadata={
+                'job_id': job_id,
+                'job_title': job_title,
+                'developer_name': dev_name,
+                'reason': reason,
+            },
+        )
+
+        application.delete()
+        return Response(
+            {'detail': 'Application withdrawn successfully.'},
+            status=status.HTTP_200_OK,
+        )
+
+    @action(detail=True, methods=['post'], url_path='poke')
+    def poke(self, request, pk=None):
+        application = self.get_object()
+        if application.developer_id != request.user.id:
+            return Response(
+                {'detail': 'Only the applicant can poke this application.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if application.status != 'pending':
+            return Response(
+                {'detail': 'Only pending applications can be poked.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from accounts.activity import log_activity
+        company_user = application.job.company
+        dev_name = request.user.username
+        log_activity(
+            user=company_user,
+            category='application',
+            action='application_poked',
+            message=f"{dev_name} sent a reminder about their pending application for {application.job.title}.",
+            metadata={
+                'job_id': application.job_id,
+                'job_title': application.job.title,
+                'application_id': application.id,
+                'developer_name': dev_name,
+            },
+        )
+        return Response(
+            {'detail': 'Reminder sent to the company!'},
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=['patch'], url_path='status')
     def update_status(self, request, pk=None):
