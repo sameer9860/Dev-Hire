@@ -46,11 +46,12 @@ function ApplicationsSkeleton() {
 
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
         <div className="border-b border-zinc-200 bg-zinc-50/80 px-4 py-3.5">
-          <div className="grid grid-cols-7 gap-4">
+          <div className="grid grid-cols-8 gap-4">
             <div className="h-4 w-8 rounded bg-zinc-200" />
             <div className="h-4 w-24 rounded bg-zinc-200" />
             <div className="h-4 w-16 rounded bg-zinc-200" />
             <div className="h-4 w-20 rounded bg-zinc-200" />
+            <div className="h-4 w-14 rounded bg-zinc-200" />
             <div className="h-4 w-20 rounded bg-zinc-200" />
             <div className="h-4 w-16 rounded bg-zinc-100 ml-auto" />
             <div className="h-4 w-12 rounded bg-zinc-100 ml-auto" />
@@ -58,7 +59,7 @@ function ApplicationsSkeleton() {
         </div>
         <div className="divide-y divide-zinc-100">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="grid grid-cols-7 items-center gap-4 px-4 py-4">
+            <div key={i} className="grid grid-cols-8 items-center gap-4 px-4 py-4">
               <div className="h-4 w-5 rounded bg-zinc-100" />
               <div className="space-y-1.5">
                 <div className="h-4 w-40 rounded bg-zinc-200" />
@@ -66,6 +67,7 @@ function ApplicationsSkeleton() {
               </div>
               <div className="h-6 w-20 rounded-full bg-zinc-100" />
               <div className="h-4 w-24 rounded bg-zinc-100" />
+              <div className="h-4 w-10 rounded bg-zinc-100" />
               <div className="h-4 w-24 rounded bg-zinc-100" />
               <div className="h-4 w-14 rounded bg-zinc-100 ml-auto" />
               <div className="h-7 w-7 rounded-lg bg-zinc-100 ml-auto" />
@@ -264,6 +266,7 @@ export function ApplicationsPageClient() {
                   <th className="px-4 py-3 font-semibold text-zinc-500">Job Title</th>
                   <th className="px-4 py-3 font-semibold text-zinc-500">Status</th>
                   <th className="px-4 py-3 font-semibold text-zinc-500">Location</th>
+                  <th className="px-4 py-3 font-semibold text-zinc-500">Openings</th>
                   <th className="px-4 py-3 font-semibold text-zinc-500">Applied Date</th>
                   <th className="px-4 py-3" />
                   <th className="px-4 py-3" />
@@ -293,6 +296,7 @@ export function ApplicationsPageClient() {
                       <td className="px-4 py-3 text-zinc-600">
                         {app.job.is_remote ? 'Remote' : app.job.location}
                       </td>
+                      <td className="px-4 py-3 text-zinc-600">{app.job.openings ?? 1}</td>
                       <td className="px-4 py-3 text-zinc-600">{formatDate(app.applied_at)}</td>
                       <td className="px-4 py-3 text-right">
                         <Link
@@ -338,6 +342,9 @@ export function ApplicationsPageClient() {
           }}
           className="fixed z-50 w-48 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg"
         >
+          <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+            Actions
+          </div>
           {openMenu.app.status === 'pending' && (
             <button
               type="button"
