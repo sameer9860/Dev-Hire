@@ -49,8 +49,16 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
   const jobId = metaNumber(item, 'job_id');
 
   if (role === 'company') {
-    if (item.action === 'candidate_applied' || item.action === 'application_status_updated') {
+    if (
+      item.action === 'candidate_applied' ||
+      item.action === 'application_status_updated' ||
+      item.action === 'application_poked'
+    ) {
       if (applicationId) return `/dashboard/company/applications/${applicationId}`;
+      if (jobId) return `/dashboard/company/applications?job=${jobId}`;
+      return '/dashboard/company/applications';
+    }
+    if (item.action === 'application_withdrawn') {
       if (jobId) return `/dashboard/company/applications?job=${jobId}`;
       return '/dashboard/company/applications';
     }
@@ -91,6 +99,12 @@ function notificationSubtitle(item: ActivityLog, role?: string, username?: strin
     }
     if (item.action === 'application_status_updated') {
       return [jobTitle, status && `Status · ${status}`].filter(Boolean).join(' · ') || 'Pipeline update';
+    }
+    if (item.action === 'application_poked') {
+      return [developerName && `Reminder · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'Application reminder';
+    }
+    if (item.action === 'application_withdrawn') {
+      return [developerName && `Withdrawn · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'Application withdrawn';
     }
     if (item.action === 'direct_message_received') return 'Direct message';
     if (item.category === 'security') return 'Account security';
