@@ -98,6 +98,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
         from accounts.activity import log_activity
         company_user = application.job.company
+        company_name = getattr(company_user, 'company_name', '') or company_user.username
         job_title = application.job.title
         job_id = application.job_id
         dev_name = request.user.username
@@ -117,6 +118,26 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 'developer_name': dev_name,
                 'reason': reason,
             },
+        )
+        log_activity(
+            user=request.user,
+            category='application',
+            action='application_withdrawn_self',
+            message=f"Withdrew your application for {job_title} at {company_name}.",
+            metadata={
+                'job_id': job_id,
+                'job_title': job_title,
+                'company_name': company_name,
+                'reason': reason,
+            },
+        )
+
+        from .email_utils import send_application_withdrawal_email
+        send_application_withdrawal_email(
+            developer=request.user,
+            job_title=job_title,
+            company_name=company_name,
+            reason=reason,
         )
 
         application.delete()
@@ -141,6 +162,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
 
         from accounts.activity import log_activity
         company_user = application.job.company
+        company_name = getattr(company_user, 'company_name', '') or company_user.username
         dev_name = request.user.username
         log_activity(
             user=company_user,
@@ -152,6 +174,18 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 'job_title': application.job.title,
                 'application_id': application.id,
                 'developer_name': dev_name,
+            },
+        )
+        log_activity(
+            user=request.user,
+            category='application',
+            action='application_poked_self',
+            message=f"Sent a reminder to {company_name} for your {application.job.title} application.",
+            metadata={
+                'job_id': application.job_id,
+                'job_title': application.job.title,
+                'application_id': application.id,
+                'company_name': company_name,
             },
         )
         return Response(
