@@ -114,3 +114,99 @@ def send_application_confirmation_email(application):
     except Exception as exc:
         logger.exception("Failed to dispatch application confirmation email: %s", exc)
 
+
+def send_application_withdrawal_email(developer, job_title: str, company_name: str, reason: str = ""):
+    """
+    Sends an asynchronous confirmation email to the developer when they withdraw an application.
+    Includes the respective role, company name, optional reason, and DevHire contact link.
+    """
+    if not developer or not getattr(developer, 'email', None):
+        return None
+
+    dev_name = (
+        getattr(developer, 'first_name', None)
+        or getattr(developer, 'username', None)
+        or 'there'
+    )
+    dev_name = dev_name.capitalize() if isinstance(dev_name, str) else 'there'
+
+    contact_url = "https://devhire-frontend-gamma.vercel.app/contact"
+    subject = f"Application Withdrawn - {job_title}"
+    from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None) or 'noreply@devhire.com'
+
+    reason_text = f"\nReason provided:\n{reason}\n" if reason else ""
+    message = (
+        f"Dear {dev_name},\n\n"
+        f"This email confirms that your application for {job_title} at {company_name} "
+        f"has been withdrawn and removed from your active applications.\n"
+        f"{reason_text}\n"
+        f"You can continue exploring open roles on DevHire anytime.\n\n"
+        f"If you have any questions or did not perform this action, please contact us:\n"
+        f"{contact_url}\n\n"
+        f"Best regards,\n"
+        f"The DevHire Team\n"
+    )
+
+    from html import escape
+    safe_dev_name = escape(dev_name)
+    safe_job_title = escape(job_title)
+    safe_company_name = escape(company_name)
+    safe_reason = escape(reason)
+    reason_html = (
+        f"""
+      <div style="margin: 20px 0; padding: 16px; background-color: #f8fafc; border-left: 4px solid #64748b; border-radius: 8px;">
+        <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: 700; color: #0f172a;">Reason provided</p>
+        <p style="margin: 0; font-size: 14px; color: #334155; white-space: pre-wrap;">{safe_reason}</p>
+      </div>"""
+        if reason
+        else ""
+    )
+
+    html_message = f"""<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{escape(subject)}</title>
+</head>
+<body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #18181b; background-color: #f4f4f5; margin: 0; padding: 24px;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e4e4e7; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+    <div style="background-color: #ffffff; padding: 24px 28px 18px 28px; border-bottom: 1px solid #f4f4f5; text-align: left;">
+      <table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin: 0;">
+        <tr>
+          <td align="center" valign="middle" style="width: 40px; height: 40px; background-color: #09090b; border-radius: 8px; text-align: center; color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 0.5px; line-height: 40px;">
+            DH
+          </td>
+        </tr>
+      </table>
+    </div>
+    <div style="padding: 28px;">
+      <p style="margin-top: 0; font-size: 16px; font-weight: 600; color: #09090b;">Dear {safe_dev_name},</p>
+      <p style="font-size: 15px; color: #3f3f46;">
+        This email confirms that your application for <strong>{safe_job_title}</strong> at <strong>{safe_company_name}</strong> has been withdrawn.
+      </p>
+      {reason_html}
+      <p style="font-size: 14px; color: #52525b; margin-top: 20px;">
+        You can continue exploring open opportunities on DevHire anytime. If you have any questions, please reach out via our Contact Center.
+      </p>
+      <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #f4f4f5; font-size: 14px; color: #52525b;">
+        <p style="margin: 0; font-weight: 600; color: #18181b;">Best regards,</p>
+        <p style="margin: 4px 0 12px 0; font-weight: bold; color: #09090b;">The DevHire Team</p>
+        <p style="margin: 0;"><a href="{contact_url}" style="color: #2563eb; text-decoration: underline; font-weight: 500;">{contact_url}</a></p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>"""
+
+    try:
+        send_mail_async(
+            subject=subject,
+            message=message,
+            from_email=from_email,
+            recipient_list=[developer.email],
+            fail_silently=True,
+            html_message=html_message,
+        )
+    except Exception as exc:
+        logger.exception("Failed to dispatch application withdrawal email: %s", exc)
+
