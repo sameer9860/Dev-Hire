@@ -145,7 +145,7 @@ class TestApplicationsAPI:
         assert "cover_letter" in res_long_cl.data
 
     def test_withdraw_poke_and_delete_application_rules(
-        self, auth_dev_client, developer_user, company_user
+        self, auth_dev_client, developer_user, company_user, mailoutbox
     ):
         from accounts.models import ActivityLog
         from applications.models import Application
@@ -173,6 +173,7 @@ class TestApplicationsAPI:
         res_poke_ok = auth_dev_client.post(f"/api/applications/{app_pending.id}/poke/")
         assert res_poke_ok.status_code == status.HTTP_200_OK
         assert ActivityLog.objects.filter(user=company_user, action="application_poked").exists()
+        assert ActivityLog.objects.filter(user=developer_user, action="application_poked_self").exists()
 
         res_poke_rev = auth_dev_client.post(f"/api/applications/{app_reviewing.id}/poke/")
         assert res_poke_rev.status_code == status.HTTP_400_BAD_REQUEST
@@ -194,6 +195,11 @@ class TestApplicationsAPI:
         assert res_withdraw_rev.status_code == status.HTTP_200_OK
         assert not Application.objects.filter(pk=app_reviewing.id).exists()
         assert ActivityLog.objects.filter(user=company_user, action="application_withdrawn").exists()
+        assert ActivityLog.objects.filter(user=developer_user, action="application_withdrawn_self").exists()
+        assert any(
+            developer_user.email in msg.to and "Job 2" in msg.subject
+            for msg in mailoutbox
+        )
 
         # Withdraw: shortlisted and accepted fail -> 400
         assert auth_dev_client.post(f"/api/applications/{app_shortlisted.id}/withdraw/", {}, format="json").status_code == status.HTTP_400_BAD_REQUEST
