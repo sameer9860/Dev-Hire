@@ -390,6 +390,20 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
         return value
 
 
+class AdminProfileSerializer(serializers.ModelSerializer):
+    """Serializer for private admin profile details."""
+    avatar_url = serializers.URLField(max_length=500, allow_blank=True, required=False)
+    bio = serializers.CharField(max_length=500, allow_blank=True, required=False)
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email', 'role', 'date_joined',
+            'first_name', 'last_name', 'bio', 'avatar_url',
+        ]
+        read_only_fields = ['id', 'username', 'email', 'role', 'date_joined']
+
+
 class PublicProfileSerializer(serializers.ModelSerializer):
     """Read-only serializer for public profile view — no sensitive fields."""
     recent_jobs = serializers.SerializerMethodField()
