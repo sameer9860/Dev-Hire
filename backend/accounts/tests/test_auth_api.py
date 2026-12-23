@@ -113,6 +113,56 @@ class TestAuthenticationAPI:
         assert co_response.status_code == status.HTTP_200_OK
         assert co_response.data["company_website"] == "https://careers.google.com"
 
+    def test_admin_private_profile_updates_and_creates_bell_activity(self, api_client):
+        from accounts.models import ActivityLog
+
+        admin = User.objects.create_user(
+            username='profile_admin',
+            email='profile-admin@test.com',
+            password='Password123!',
+            role='admin',
+            is_staff=True,
+        )
+        api_client.force_authenticate(user=admin)
+
+        response = api_client.get('/api/auth/profile/')
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['role'] == 'admin'
+        assert 'skills' not in response.data
+
+        response = api_client.patch('/api/auth/profile/', {
+            'first_name': 'Admin',
+            'last_name': 'User',
+            'bio': 'DevHire platform administrator.',
+            'username': 'changed_username',
+            'email': 'changed@example.com',
+        }, format='json')
+        assert response.status_code == status.HTTP_200_OK
+        assert response.data['first_name'] == 'Admin'
+        assert response.data['last_name'] == 'User'
+        assert response.data['username'] == 'profile_admin'
+        assert response.data['email'] == 'profile-admin@test.com'
+        assert not User.objects.get(pk=admin.pk).skills
+
+        activity = api_client.get('/api/auth/activity/')
+        assert activity.status_code == status.HTTP_200_OK
+        assert activity.data['unread_count'] == 3
+        assert {item['action'] for item in activity.data['results']} >= {
+            'first_name_changed',
+            'last_name_changed',
+            'bio_changed',
+        }
+
+        invalid_response = api_client.patch(
+            '/api/auth/profile/',
+            {'bio': 'x' * 501},
+            format='json',
+        )
+        assert invalid_response.status_code == status.HTTP_400_BAD_REQUEST
+
+        public_response = api_client.get('/api/auth/profile/profile_admin/')
+        assert public_response.status_code == status.HTTP_404_NOT_FOUND
+
     def test_public_profile_view(self, api_client, developer_user):
         response = api_client.get(f"/api/auth/profile/{developer_user.username}/")
         assert response.status_code == status.HTTP_200_OK
