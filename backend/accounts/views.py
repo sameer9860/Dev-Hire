@@ -17,6 +17,7 @@ from .serializers import (
     UserSerializer,
     DeveloperProfileSerializer,
     CompanyProfileSerializer,
+    AdminProfileSerializer,
     PublicProfileSerializer,
     ChangePasswordSerializer,
     DeleteAccountSerializer,
@@ -330,6 +331,8 @@ class ProfileUpdateView(generics.RetrieveUpdateAPIView):
 
     def get_serializer_class(self):
         user = self.request.user
+        if user.role == 'admin' or user.is_staff or user.is_superuser:
+            return AdminProfileSerializer
         if user.role == 'company':
             return CompanyProfileSerializer
         return DeveloperProfileSerializer
@@ -365,7 +368,9 @@ class PublicProfileView(generics.RetrieveAPIView):
     lookup_field = 'username'
 
     def get_queryset(self):
-        return User.objects.all()
+        return User.objects.exclude(
+            Q(role='admin') | Q(is_staff=True) | Q(is_superuser=True)
+        )
 
 
 class CompanyPhotoUploadView(APIView):
