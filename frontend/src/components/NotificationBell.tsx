@@ -83,6 +83,7 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
     return null;
   }
 
+  if (role === 'admin' && item.category === 'profile') return '/profile';
   if (item.action === 'direct_message_received') return '/dashboard/messages';
   return null;
 }
@@ -138,6 +139,7 @@ function notificationSubtitle(item: ActivityLog, role?: string, username?: strin
     return item.category;
   }
 
+  if (role === 'admin' && item.category === 'profile') return 'Admin profile';
   return displayName(username);
 }
 
@@ -242,7 +244,8 @@ export function NotificationBell() {
     return () => window.removeEventListener('storage', sync);
   }, [open]);
 
-  const role = user?.role;
+  const role =
+    user?.role === 'admin' || user?.is_staff || user?.is_superuser ? 'admin' : user?.role;
   const notifications = useMemo(() => {
     const items = (activityData?.results ?? []).filter((item) => isAllowedByPrefs(item, role, prefs));
     if (role === 'company') {
