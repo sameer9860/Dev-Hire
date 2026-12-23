@@ -172,14 +172,16 @@ function UserDropdown() {
             <User className="h-4 w-4 text-zinc-500" />
             My Profile
           </Link>
-          <Link
-            href={`/profile/${user.username}`}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-            onClick={() => setOpen(false)}
-          >
-            <ExternalLink className="h-4 w-4 text-zinc-500" />
-            Public Profile
-          </Link>
+          {user.role !== 'admin' && !user.is_staff && !user.is_superuser && (
+            <Link
+              href={`/profile/${user.username}`}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+              onClick={() => setOpen(false)}
+            >
+              <ExternalLink className="h-4 w-4 text-zinc-500" />
+              Public Profile
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => {
