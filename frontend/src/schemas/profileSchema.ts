@@ -59,5 +59,13 @@ export const companyProfileSchema = z.object({
   company_social_links: z.array(socialLinkSchema).optional(),
 });
 
+export const adminProfileSchema = z.object({
+  first_name: z.string().max(150, 'First name must be 150 characters or fewer'),
+  last_name: z.string().max(150, 'Last name must be 150 characters or fewer'),
+  bio: z.string().max(500, 'About section must be 500 characters or fewer'),
+  avatar_url: z.string().max(500, 'Profile photo URL must be 500 characters or fewer'),
+});
+
 export type DeveloperProfileFormData = z.infer<typeof developerProfileSchema>;
 export type CompanyProfileFormData = z.infer<typeof companyProfileSchema>;
+export type AdminProfileFormData = z.infer<typeof adminProfileSchema>;
