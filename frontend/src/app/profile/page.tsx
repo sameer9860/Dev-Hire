@@ -14,6 +14,10 @@ import {
 } from '@/schemas/profileSchema';
 import { ProfileSkeleton } from '@/components/profile/ProfileSkeleton';
 import { DeveloperProfileEditor } from '@/components/profile/DeveloperProfileEditor';
+import {
+  AdminProfileForm,
+  AdminProfileSkeleton,
+} from '@/components/profile/AdminProfileForm';
 import { ArrowLeft, Globe, Building, Plus, Upload, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import Link from 'next/link';
@@ -37,11 +41,18 @@ export default function ProfilePage() {
   }, [user, userLoading, router]);
 
   if (userLoading || profileLoading) {
+    if (user?.role === 'admin' || user?.is_staff || user?.is_superuser) {
+      return <AdminProfileSkeleton />;
+    }
     return <ProfileSkeleton showSectionNavigation={user?.role === 'developer'} />;
   }
 
   if (!user || !profile) {
     return null;
+  }
+
+  if (user.role === 'admin' || user.is_staff || user.is_superuser) {
+    return <AdminProfileForm profile={profile} />;
   }
 
   if (profile.role !== 'company') {
