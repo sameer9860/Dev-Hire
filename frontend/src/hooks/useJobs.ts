@@ -1,7 +1,24 @@
+import axios from 'axios';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import type { Job, JobFormData, JobFilters, PaginatedResponse, MatchScoreResult, RankedApplicantsResponse, GenerateJobPostRequest, GenerateJobPostResponse } from '@/types/api';
 import { toast } from 'sonner';
+
+function getJobMutationError(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const data: unknown = error.response?.data;
+    if (typeof data === 'string') return data;
+    if (data && typeof data === 'object') {
+      const detail = 'detail' in data ? data.detail : undefined;
+      if (typeof detail === 'string') return detail;
+      const firstMessage = Object.values(data).flat().find(
+        (value): value is string => typeof value === 'string',
+      );
+      if (firstMessage) return firstMessage;
+    }
+  }
+  return error instanceof Error ? error.message : 'The job request failed.';
+}
 
 export function useJobs(filters: JobFilters = {}, enabled = true) {
   return useQuery<PaginatedResponse<Job>>({
@@ -73,6 +90,56 @@ export function useToggleJobActive() {
       const errMsg = error.response?.data?.detail || error.message || "Failed to update job status.";
       toast.error(errMsg);
     }
+  });
+}
+
+export function useUpdateCompanyJob() {
+  const queryClient = useQueryClient();
+  return useMutation<
+    Job,
+    Error,
+    {
+      id: number;
+      data: Partial<Omit<JobFormData, 'deadline'>> & {
+        deadline?: string | null;
+        is_active?: boolean;
+      };
+    }
+  >({
+    mutationFn: async ({ id, data }) => {
+      const { data: updatedJob } = await api.patch(`/jobs/${id}/`, data);
+      return updatedJob;
+    },
+    onSuccess: (job) => {
+      queryClient.invalidateQueries({ queryKey: ['my-jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['job', job.id] });
+      queryClient.invalidateQueries({ queryKey: ['company-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['activity-log'] });
+      toast.success(`Job listing "${job.title}" updated.`);
+    },
+    onError: (error) => {
+      toast.error(getJobMutationError(error));
+    },
+  });
+}
+
+export function useDeleteCompanyJob() {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, number>({
+    mutationFn: async (id) => {
+      await api.delete(`/jobs/${id}/`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['my-jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['jobs'] });
+      queryClient.invalidateQueries({ queryKey: ['company-applications'] });
+      queryClient.invalidateQueries({ queryKey: ['activity-log'] });
+      toast.success('Job listing and its applications deleted.');
+    },
+    onError: (error) => {
+      toast.error(getJobMutationError(error));
+    },
   });
 }
 
