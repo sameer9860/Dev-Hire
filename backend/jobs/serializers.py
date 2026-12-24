@@ -45,6 +45,8 @@ class JobCreateSerializer(serializers.ModelSerializer):
 
     def validate_title(self, value):
         clean = (value or '').strip()
+        if self.instance and clean != self.instance.title:
+            raise serializers.ValidationError('Job title cannot be changed after posting.')
         if len(clean) < 5:
             raise serializers.ValidationError('Title must be at least 5 characters.')
         return clean
