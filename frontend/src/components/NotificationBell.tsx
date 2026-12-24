@@ -49,6 +49,9 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
   const jobId = metaNumber(item, 'job_id');
 
   if (role === 'company') {
+    if (item.action === 'company_job_updated' || item.action === 'company_job_deleted') {
+      return '/dashboard/company/jobs';
+    }
     if (
       item.action === 'candidate_applied' ||
       item.action === 'application_status_updated' ||
@@ -95,6 +98,12 @@ function notificationSubtitle(item: ActivityLog, role?: string, username?: strin
   const status = metaString(item, 'status');
 
   if (role === 'company') {
+    if (item.action === 'company_job_updated') {
+      return [jobTitle, 'Job listing updated'].filter(Boolean).join(' · ');
+    }
+    if (item.action === 'company_job_deleted') {
+      return [jobTitle, 'Job listing and applications deleted'].filter(Boolean).join(' · ');
+    }
     if (item.action === 'candidate_applied') {
       return [developerName && `Candidate · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'New applicant';
     }
@@ -146,6 +155,9 @@ function notificationSubtitle(item: ActivityLog, role?: string, username?: strin
 function CategoryIcon({ item }: { item: ActivityLog }) {
   const className = 'h-4 w-4 text-zinc-600';
   if (item.action === 'candidate_applied') return <UserPlus className={className} />;
+  if (item.action === 'company_job_updated' || item.action === 'company_job_deleted') {
+    return <Briefcase className={className} />;
+  }
   if (item.action === 'direct_message_received') return <MessageSquare className={className} />;
   if (item.action === 'company_gallery_updated' || item.metadata?.field === 'company_photos') {
     return <ImageIcon className="h-4 w-4 text-emerald-600" />;
