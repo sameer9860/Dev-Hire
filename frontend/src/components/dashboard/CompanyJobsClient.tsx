@@ -1,40 +1,122 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { createPortal } from 'react-dom';
 import {
-  Briefcase,
   Search,
   PlusCircle,
-  Clock,
   MapPin,
   Users,
-  Eye,
-  CheckCircle2,
-  XCircle,
-  Loader2,
   AlertCircle,
-  SlidersHorizontal,
-  ChevronRight,
   ArrowUpDown,
   FileText,
   UserCheck,
   FolderSearch,
   ExternalLink,
+  MoreVertical,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+  X,
+  Loader2,
 } from 'lucide-react';
-import { useMyJobs, useToggleJobActive } from '@/hooks/useJobs';
+import {
+  useDeleteCompanyJob,
+  useMyJobs,
+  useToggleJobActive,
+} from '@/hooks/useJobs';
 import { useCompanyApplications } from '@/hooks/useApplications';
 import type { Job } from '@/types/api';
+import { CompanyJobEditDialog } from '@/components/dashboard/CompanyJobEditDialog';
 
 type SortOption = 'relevance' | 'newest' | 'oldest' | 'deadline';
+
+function CompanyJobsSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl animate-pulse space-y-6 pb-12" aria-busy="true" aria-label="Loading job listings">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-2">
+          <div className="h-8 w-40 rounded bg-zinc-200" />
+          <div className="h-4 w-80 max-w-full rounded bg-zinc-100" />
+        </div>
+        <div className="h-10 w-36 rounded-xl bg-zinc-200" />
+      </div>
+      <div className="flex flex-col justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:flex-row">
+        <div className="h-10 w-full rounded-xl bg-zinc-100 sm:max-w-md" />
+        <div className="h-10 w-44 rounded-xl bg-zinc-100" />
+      </div>
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+        <div className="overflow-x-auto">
+          <div className="min-w-[1000px]">
+            <div className="grid grid-cols-[48px_minmax(220px,1fr)_100px_140px_80px_130px_120px_100px_110px] gap-3 border-b border-zinc-100 bg-zinc-50/80 px-4 py-4">
+              {Array.from({ length: 9 }, (_, index) => (
+                <div key={index} className="h-3 rounded bg-zinc-200" />
+              ))}
+            </div>
+            <div className="divide-y divide-zinc-100">
+              {Array.from({ length: 6 }, (_, index) => (
+                <div key={index} className="grid grid-cols-[48px_minmax(220px,1fr)_100px_140px_80px_130px_120px_100px_110px] items-center gap-3 px-4 py-5">
+                  <div className="h-4 w-5 rounded bg-zinc-100" />
+                  <div className="space-y-2">
+                    <div className="h-4 w-40 rounded bg-zinc-200" />
+                    <div className="h-3 w-28 rounded bg-zinc-100" />
+                  </div>
+                  <div className="mx-auto h-6 w-12 rounded-full bg-zinc-100" />
+                  <div className="mx-auto h-6 w-16 rounded-full bg-zinc-100" />
+                  <div className="mx-auto h-4 w-8 rounded bg-zinc-100" />
+                  <div className="h-4 w-24 rounded bg-zinc-100" />
+                  <div className="h-4 w-20 rounded bg-zinc-100" />
+                  <div className="mx-auto h-6 w-16 rounded-full bg-zinc-100" />
+                  <div className="ml-auto h-8 w-24 rounded-lg bg-zinc-100" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function CompanyJobsClient() {
   const { data: jobsData, isLoading: isLoadingJobs, error: jobsError } = useMyJobs();
   const { data: appsData } = useCompanyApplications();
   const toggleJobMutation = useToggleJobActive();
+  const deleteJobMutation = useDeleteCompanyJob();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
+  const [openMenu, setOpenMenu] = useState<{
+    job: Job;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [deletingJob, setDeletingJob] = useState<Job | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenMenu(null);
+    };
+    const handleScroll = () => setOpenMenu(null);
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    window.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [openMenu]);
 
   const allJobs = useMemo(() => jobsData?.results ?? [], [jobsData]);
   const allApplications = useMemo(() => appsData?.results ?? [], [appsData]);
@@ -98,6 +180,35 @@ export function CompanyJobsClient() {
     toggleJobMutation.mutate({ id: jobId, is_active: !currentStatus });
   };
 
+  const handleToggleMenu = (job: Job, event: React.MouseEvent<HTMLButtonElement>) => {
+    if (openMenu?.job.id === job.id) {
+      setOpenMenu(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuWidth = 176;
+    const menuHeight = 104;
+    const openUp = window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight;
+    setOpenMenu({
+      job,
+      top: openUp ? rect.top - 4 : rect.bottom + 4,
+      left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
+      openUp,
+    });
+  };
+
+  const handleDeleteJob = (job: Job) => {
+    setOpenMenu(null);
+    setDeletingJob(job);
+  };
+
+  const confirmDeleteJob = () => {
+    if (!deletingJob || deleteJobMutation.isPending) return;
+    deleteJobMutation.mutate(deletingJob.id, {
+      onSuccess: () => setDeletingJob(null),
+    });
+  };
+
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return 'No deadline';
     const date = new Date(dateStr);
@@ -118,14 +229,7 @@ export function CompanyJobsClient() {
   };
 
   if (isLoadingJobs) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center py-16">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-zinc-900" />
-          <p className="text-sm font-medium text-zinc-500">Loading job listings...</p>
-        </div>
-      </div>
-    );
+    return <CompanyJobsSkeleton />;
   }
 
   if (jobsError) {
@@ -290,7 +394,7 @@ export function CompanyJobsClient() {
               <tbody className="divide-y divide-zinc-100 font-normal text-zinc-700">
                 {filteredAndSortedJobs.map((job, idx) => {
                   const stats = jobStatsMap.get(job.id) || { appCount: 0, matchingCount: 0 };
-                  const openings = (job as any).vacancies || (job as any).openings || 1;
+                  const openings = job.openings ?? 1;
 
                   return (
                     <tr
@@ -400,6 +504,15 @@ export function CompanyJobsClient() {
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </Link>
+                          <button
+                            type="button"
+                            onClick={(event) => handleToggleMenu(job, event)}
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
+                            aria-label={`Actions for ${job.title}`}
+                            aria-expanded={openMenu?.job.id === job.id}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -409,6 +522,115 @@ export function CompanyJobsClient() {
             </table>
           </div>
         </div>
+      )}
+
+      {openMenu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              top: openMenu.top,
+              left: openMenu.left,
+              transform: openMenu.openUp ? 'translateY(-100%)' : undefined,
+            }}
+            className="fixed z-50 w-44 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg"
+            role="menu"
+          >
+            <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
+              Job actions
+            </div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setEditingJob(openMenu.job);
+                setOpenMenu(null);
+              }}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit listing
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleDeleteJob(openMenu.job)}
+              disabled={deleteJobMutation.isPending}
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete listing
+            </button>
+          </div>,
+          document.body,
+        )}
+
+      {deletingJob && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-job-dialog-title"
+          aria-describedby="delete-job-dialog-description"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start gap-4">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 id="delete-job-dialog-title" className="text-lg font-bold text-zinc-900">
+                  Delete this job listing?
+                </h2>
+                <p id="delete-job-dialog-description" className="mt-1 text-sm text-zinc-600">
+                  This permanently deletes the job and all applications submitted for it.
+                  This action cannot be undone.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeletingJob(null)}
+                disabled={deleteJobMutation.isPending}
+                aria-label="Close delete confirmation"
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-red-100 bg-red-50/60 p-4">
+              <p className="break-words text-sm font-semibold text-zinc-900">{deletingJob.title}</p>
+              <p className="mt-1 text-xs text-zinc-600">
+                {deletingJob.application_count} associated{' '}
+                {deletingJob.application_count === 1 ? 'application' : 'applications'} will also be deleted.
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeletingJob(null)}
+                disabled={deleteJobMutation.isPending}
+                className="rounded-xl border border-zinc-200 px-4 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeleteJob}
+                disabled={deleteJobMutation.isPending}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deleteJobMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                {deleteJobMutation.isPending ? 'Deleting…' : 'Delete job and applications'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editingJob && (
+        <CompanyJobEditDialog job={editingJob} onClose={() => setEditingJob(null)} />
       )}
     </div>
   );
