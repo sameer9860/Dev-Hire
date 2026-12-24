@@ -293,12 +293,18 @@ export function CompanyDashboard() {
                     item.action === 'company_social_links_changed' ||
                     item.category === 'profile'
                       ? '/profile'
+                      : item.action === 'company_job_updated' || item.action === 'company_job_deleted'
+                      ? '/dashboard/company/jobs'
                       : item.action === 'candidate_applied' || item.action === 'application_status_updated'
                       ? '/dashboard/company/applications'
                       : null;
 
                   const subtitle =
-                    item.action === 'company_gallery_updated'
+                    item.action === 'company_job_updated'
+                      ? 'Job listing updated'
+                      : item.action === 'company_job_deleted'
+                      ? `Job listing deleted · ${Number(item.metadata?.deleted_applications) || 0} applications removed`
+                      : item.action === 'company_gallery_updated'
                       ? 'Company gallery'
                       : item.action === 'company_social_links_changed'
                       ? 'Social & links'
@@ -313,7 +319,9 @@ export function CompanyDashboard() {
                   const content = (
                     <div className="flex items-start gap-3 rounded-xl p-2 -mx-2 transition hover:bg-zinc-50">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-zinc-600">
-                        {item.action === 'company_gallery_updated' ? (
+                        {item.action === 'company_job_updated' || item.action === 'company_job_deleted' ? (
+                          <Briefcase className="h-4 w-4 text-amber-600" />
+                        ) : item.action === 'company_gallery_updated' ? (
                           <ImageIcon className="h-4 w-4 text-emerald-600" />
                         ) : item.action === 'company_social_links_changed' ? (
                           <Globe className="h-4 w-4 text-blue-600" />
