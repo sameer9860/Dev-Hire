@@ -7,6 +7,7 @@ from rest_framework.response import Response
 # pyrefly: ignore [missing-import]
 from .models import Job, SavedJob
 from .serializers import JobSerializer, JobCreateSerializer, SavedJobSerializer
+from django.db import transaction
 from .filters import JobFilter
 from .match_score import compute_match
 from .quality_checker import audit_job_quality_and_safety
@@ -112,6 +113,11 @@ class JobViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         instance = serializer.instance
+        changed_fields = [
+            field
+            for field, value in serializer.validated_data.items()
+            if getattr(instance, field) != value
+        ]
         title = serializer.validated_data.get('title', instance.title)
         description = serializer.validated_data.get('description', instance.description)
         responsibilities = serializer.validated_data.get('responsibilities', instance.responsibilities)
@@ -136,7 +142,7 @@ class JobViewSet(viewsets.ModelViewSet):
             exclude_job_id=instance.id,
         )
 
-        serializer.save(
+        job = serializer.save(
             quality_score=audit['quality_score'],
             quality_feedback={
                 'missing_elements': audit['missing_elements'],
@@ -147,6 +153,34 @@ class JobViewSet(viewsets.ModelViewSet):
             moderation_status=audit['moderation_status'],
             is_flagged_for_review=audit['is_flagged_for_review'],
         )
+        if changed_fields:
+            log_activity(
+                job.company,
+                category='job',
+                action='company_job_updated',
+                message=f"Updated job listing '{job.title}'",
+                metadata={
+                    'job_id': job.id,
+                    'job_title': job.title,
+                    'changed_fields': changed_fields,
+                },
+            )
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            application_count = instance.applications.count()
+            log_activity(
+                instance.company,
+                category='job',
+                action='company_job_deleted',
+                message=f"Deleted job listing '{instance.title}'",
+                metadata={
+                    'job_id': instance.id,
+                    'job_title': instance.title,
+                    'deleted_applications': application_count,
+                },
+            )
+            instance.delete()
 
     @action(detail=False, methods=['post'], permission_classes=[permissions.IsAuthenticated], url_path='audit-draft')
     def audit_draft(self, request):
