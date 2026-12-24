@@ -2,6 +2,8 @@ import pytest
 # pyrefly: ignore [missing-import]
 from rest_framework import status
 from jobs.models import Job
+from applications.models import Application
+from accounts.models import ActivityLog
 
 @pytest.mark.django_db
 class TestJobsAPI:
@@ -78,9 +80,77 @@ class TestJobsAPI:
         assert response_dev.status_code == status.HTTP_403_FORBIDDEN
 
         # Owner company updates job (should succeed)
-        response_owner = auth_company_client.patch(f"/api/jobs/{sample_job.id}/", {"title": "Updated Title"}, format="json")
+        response_owner = auth_company_client.patch(
+            f"/api/jobs/{sample_job.id}/",
+            {"location": "Pokhara"},
+            format="json",
+        )
         assert response_owner.status_code == status.HTTP_200_OK
-        assert response_owner.data["title"] == "Updated Title"
+        assert response_owner.data["location"] == "Pokhara"
+
+    def test_company_cannot_change_job_title(self, auth_company_client, sample_job):
+        response = auth_company_client.patch(
+            f"/api/jobs/{sample_job.id}/",
+            {"title": "A Different Job Title"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert "title" in response.data
+        sample_job.refresh_from_db()
+        assert sample_job.title == "Software Engineer (Python)"
+
+    def test_company_job_update_creates_activity(self, auth_company_client, sample_job):
+        response = auth_company_client.patch(
+            f"/api/jobs/{sample_job.id}/",
+            {"location": "Pokhara"},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        activity = ActivityLog.objects.get(
+            user=sample_job.company,
+            action="company_job_updated",
+        )
+        assert activity.category == "job"
+        assert activity.metadata["job_id"] == sample_job.id
+        assert activity.metadata["job_title"] == sample_job.title
+        assert "location" in activity.metadata["changed_fields"]
+
+    def test_deleting_company_job_also_deletes_applications_and_logs_activity(
+        self, auth_company_client, sample_job, sample_application
+    ):
+        response = auth_company_client.delete(f"/api/jobs/{sample_job.id}/")
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not Job.objects.filter(pk=sample_job.id).exists()
+        assert not Application.objects.filter(pk=sample_application.id).exists()
+        activity = ActivityLog.objects.get(
+            user=sample_job.company,
+            action="company_job_deleted",
+        )
+        assert activity.metadata == {
+            "job_id": sample_job.id,
+            "job_title": sample_job.title,
+            "deleted_applications": 1,
+        }
+
+    def test_company_cannot_delete_another_companys_job(
+        self, auth_company_client, sample_job, sample_application, django_user_model
+    ):
+        other_company = django_user_model.objects.create_user(
+            username="another_company",
+            email="another-company@example.com",
+            password="Password123!",
+            role="company",
+        )
+        auth_company_client.force_authenticate(user=other_company)
+
+        response = auth_company_client.delete(f"/api/jobs/{sample_job.id}/")
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert Job.objects.filter(pk=sample_job.id).exists()
+        assert Application.objects.filter(pk=sample_application.id).exists()
 
     def test_company_view_their_own_jobs(self, auth_company_client, sample_job):
         response = auth_company_client.get("/api/jobs/my_jobs/")
