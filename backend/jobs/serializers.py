@@ -14,7 +14,7 @@ class JobSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = '__all__'
-        read_only_fields = ['company', 'created_at', 'updated_at']
+        read_only_fields = ['company', 'public_id', 'slug', 'created_at', 'updated_at']
 
     def get_application_count(self, obj):
         if hasattr(obj, 'applications'):
@@ -35,6 +35,8 @@ class JobCreateSerializer(serializers.ModelSerializer):
         model = Job
         exclude = ['company', 'created_at', 'updated_at']
         read_only_fields = [
+            'public_id',
+            'slug',
             'moderation_status',
             'is_flagged_for_review',
             'quality_score',
