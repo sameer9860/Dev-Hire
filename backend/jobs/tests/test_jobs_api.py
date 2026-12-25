@@ -386,3 +386,43 @@ class TestJobsAPI:
         res_deadline = auth_company_client.post("/api/jobs/", {**base, "deadline": past}, format="json")
         assert res_deadline.status_code == status.HTTP_400_BAD_REQUEST
         assert "deadline" in res_deadline.data
+
+    def test_job_uuid7_public_id_and_slug_security(self, api_client, auth_company_client):
+        import uuid
+
+        res = auth_company_client.post(
+            "/api/jobs/",
+            {
+                "title": "Performance Marketer",
+                "description": "Drive growth and acquisition campaigns.",
+                "requirements": "3+ years in digital marketing",
+                "location": "Kathmandu",
+                "is_remote": False,
+                "job_type": "full-time",
+                "experience_level": "senior",
+                "tech_stack": ["SEO", "Analytics"],
+                "slug": "forged-slug",
+                "public_id": "00000000-0000-4000-8000-000000000000",
+            },
+            format="json",
+        )
+        assert res.status_code == status.HTTP_201_CREATED
+        assert res.data["slug"] != "forged-slug"
+        assert res.data["slug"].startswith("performance-marketer-senior-fulltime-onsite-")
+        parsed_uuid = uuid.UUID(res.data["public_id"])
+        assert parsed_uuid.version == 7
+
+        # Lookup by slug and by UUIDv7 public_id
+        assert api_client.get(f"/api/jobs/{res.data['slug']}/").status_code == status.HTTP_200_OK
+        assert api_client.get(f"/api/jobs/{res.data['public_id']}/").status_code == status.HTTP_200_OK
+        assert api_client.get("/api/jobs/non-existent-slug-999/").status_code == status.HTTP_404_NOT_FOUND
+
+        # PATCH cannot overwrite slug or public_id
+        patch_res = auth_company_client.patch(
+            f"/api/jobs/{res.data['slug']}/",
+            {"slug": "hacked-slug", "public_id": "11111111-1111-4111-8111-111111111111"},
+            format="json",
+        )
+        assert patch_res.status_code == status.HTTP_200_OK
+        assert patch_res.data["slug"] == res.data["slug"]
+        assert patch_res.data["public_id"] == res.data["public_id"]
