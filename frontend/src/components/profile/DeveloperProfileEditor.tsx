@@ -98,6 +98,57 @@ function ProfileSection({
   );
 }
 
+function normalizeHttpUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed;
+  if (!trimmed.includes('://') && trimmed.includes('.')) return `https://${trimmed}`;
+  return trimmed;
+}
+
+function buildOnboardingChecklist(values: Record<string, any>) {
+  return [
+    { label: 'About / Bio', done: !!(values.bio?.trim()), href: '/profile' },
+    {
+      label: 'Address',
+      done: !!(
+        values.address?.trim() ||
+        values.city?.trim() ||
+        values.province?.trim() ||
+        values.location?.trim()
+      ),
+      href: '/profile/address-links',
+    },
+    {
+      label: 'Social Link',
+      done: !!(
+        (Array.isArray(values.social_links) &&
+          values.social_links.some((l: any) => l?.url?.trim())) ||
+        values.github_url?.trim() ||
+        values.portfolio_url?.trim()
+      ),
+      href: '/profile/address-links',
+    },
+    { label: 'Resume / CV', done: !!(values.resume_url?.trim()), href: '/profile' },
+    {
+      label: 'Education',
+      done: Array.isArray(values.education) && values.education.length > 0,
+      href: '/profile/education',
+    },
+    {
+      label: 'Skills',
+      done: Array.isArray(values.skills) && values.skills.length > 0,
+      href: '/profile/skills',
+    },
+    {
+      label: 'Languages',
+      done: Array.isArray(values.languages) && values.languages.length > 0,
+      href: '/profile/languages',
+    },
+    { label: 'Phone Number', done: !!(values.phone_number?.trim()), href: '/profile/contact' },
+  ];
+}
+
 export function DeveloperProfileEditor({
   activeSection,
 }: {
@@ -108,6 +159,7 @@ export function DeveloperProfileEditor({
   const { data: profile, isLoading: profileLoading } = useProfile();
   const updateProfile = useUpdateProfile();
   const [successMessage, setSuccessMessage] = useState('');
+  const [liveFormValues, setLiveFormValues] = useState<Partial<DeveloperProfileFormData> | null>(null);
 
   useEffect(() => {
     if (!user && !userLoading) {
@@ -127,27 +179,7 @@ export function DeveloperProfileEditor({
 
   const isOnboarding = !isDeveloperProfileComplete(profile);
 
-  const onboardingChecklist = [
-    { label: 'About / Bio', done: !!(profile.bio?.trim()), href: '/profile' },
-    {
-      label: 'Address',
-      done: !!(profile.address?.trim() || profile.city?.trim() || profile.province?.trim() || profile.location?.trim()),
-      href: '/profile/address-links',
-    },
-    {
-      label: 'Social Link',
-      done: !!((
-        Array.isArray(profile.social_links) &&
-        profile.social_links.some((l: any) => l?.url?.trim())
-      ) || profile.github_url?.trim() || profile.portfolio_url?.trim()),
-      href: '/profile/address-links',
-    },
-    { label: 'Resume / CV', done: !!(profile.resume_url?.trim()), href: '/profile' },
-    { label: 'Education', done: Array.isArray(profile.education) && profile.education.length > 0, href: '/profile/education' },
-    { label: 'Skills', done: Array.isArray(profile.skills) && profile.skills.length > 0, href: '/profile/skills' },
-    { label: 'Languages', done: Array.isArray(profile.languages) && profile.languages.length > 0, href: '/profile/languages' },
-    { label: 'Phone Number', done: !!(profile.phone_number?.trim()), href: '/profile/contact' },
-  ];
+  const onboardingChecklist = buildOnboardingChecklist(liveFormValues ?? profile);
   const completedCount = onboardingChecklist.filter((c) => c.done).length;
 
   return (
@@ -259,6 +291,7 @@ export function DeveloperProfileEditor({
           <DeveloperProfileForm
             profile={profile}
             activeSection={activeSection}
+            onValuesChange={setLiveFormValues}
             onSubmit={(data) => {
               updateProfile.mutate(data, {
                 onSuccess: (savedProfile) => {
@@ -290,6 +323,7 @@ export function DeveloperProfileEditor({
 interface DeveloperFormProps {
   profile: any;
   activeSection: DeveloperProfileSection;
+  onValuesChange?: (values: Partial<DeveloperProfileFormData>) => void;
   onSubmit: (data: DeveloperProfileFormData) => void;
   isSaving: boolean;
   isOnboarding?: boolean;
@@ -298,6 +332,7 @@ interface DeveloperFormProps {
 function DeveloperProfileForm({
   profile,
   activeSection,
+  onValuesChange,
   onSubmit,
   isSaving,
   isOnboarding,
@@ -359,6 +394,15 @@ function DeveloperProfileForm({
   const [resumeUploadError, setResumeUploadError] = useState('');
   const [isAiResumeModalOpen, setIsAiResumeModalOpen] = useState(false);
 
+  useEffect(() => {
+    if (!onValuesChange) return;
+    onValuesChange(getValues());
+    const subscription = watch((values) => {
+      onValuesChange({ ...values } as Partial<DeveloperProfileFormData>);
+    });
+    return () => subscription.unsubscribe();
+  }, [watch, getValues, onValuesChange]);
+
   const handleEnhanceBio = () => {
     const currentBio = getValues('bio') || '';
     const headline = getValues('headline') || '';
@@ -408,8 +452,14 @@ function DeveloperProfileForm({
     if (parsed_data.phone_number) setValue('phone_number', parsed_data.phone_number, { shouldDirty: true });
     if (parsed_data.location) setValue('location', parsed_data.location, { shouldDirty: true });
     if (parsed_data.address) setValue('address', parsed_data.address, { shouldDirty: true });
-    if (parsed_data.github_url) setValue('github_url', parsed_data.github_url, { shouldDirty: true });
-    if (parsed_data.portfolio_url) setValue('portfolio_url', parsed_data.portfolio_url, { shouldDirty: true });
+    if (parsed_data.github_url) {
+      const normalized = normalizeHttpUrl(parsed_data.github_url);
+      if (normalized) setValue('github_url', normalized, { shouldDirty: true });
+    }
+    if (parsed_data.portfolio_url) {
+      const normalized = normalizeHttpUrl(parsed_data.portfolio_url);
+      if (normalized) setValue('portfolio_url', normalized, { shouldDirty: true });
+    }
 
     if (Array.isArray(parsed_data.skills) && parsed_data.skills.length > 0) {
       setValue('skills', Array.from(new Set([...skillsValue, ...parsed_data.skills])), { shouldDirty: true });
@@ -438,12 +488,16 @@ function DeveloperProfileForm({
 
     let updatedSocial = [...socialLinksWatch];
     if (parsed_data.linkedin_url && !updatedSocial.some((link) => link.platform === 'linkedin')) {
-      updatedSocial = [...updatedSocial, { platform: 'linkedin', url: parsed_data.linkedin_url }];
+      const normalized = normalizeHttpUrl(parsed_data.linkedin_url);
+      if (normalized) {
+        updatedSocial = [...updatedSocial, { platform: 'linkedin', url: normalized }];
+      }
     }
     if (Array.isArray(parsed_data.social_links) && parsed_data.social_links.length > 0) {
       parsed_data.social_links.forEach((link: any) => {
-        if (link?.platform && link?.url && !updatedSocial.some((item) => item.platform === link.platform)) {
-          updatedSocial.push({ platform: link.platform, url: link.url });
+        const normalized = normalizeHttpUrl(link?.url);
+        if (link?.platform && normalized && !updatedSocial.some((item) => item.platform === link.platform)) {
+          updatedSocial.push({ platform: link.platform, url: normalized });
         }
       });
     }
