@@ -112,6 +112,8 @@ def get_personalized_recommendations(developer_user, limit: int = 15) -> List[Di
 
         scored_jobs.append({
             "id": job.id,
+            "public_id": str(job.public_id),
+            "slug": job.slug,
             "title": job.title,
             "company": {
                 "id": company_obj.id,
@@ -189,6 +191,7 @@ def notify_matching_developers_of_new_job(job: Job, min_match_threshold: int = 5
                 message=f"New job matching your skills: {job.title} at {company_name} ({overlap_pct}% match)",
                 metadata={
                     'job_id': job.id,
+                    'job_slug': job.slug,
                     'job_title': job.title,
                     'company_name': company_name,
                     'match_score': overlap_pct,
