@@ -31,13 +31,14 @@ export function useJobs(filters: JobFilters = {}, enabled = true) {
   });
 }
 
-export function useJob(id: number) {
+export function useJob(id: number | string) {
   return useQuery<Job>({
     queryKey: ['job', id],
     queryFn: async () => {
       const { data } = await api.get(`/jobs/${id}/`);
       return data;
     },
+    enabled: Boolean(id),
   });
 }
 
