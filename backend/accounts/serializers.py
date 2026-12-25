@@ -256,6 +256,8 @@ class DeveloperProfileSerializer(serializers.ModelSerializer):
             url = (item.get('url') or '').strip()
             if not platform or not url:
                 raise serializers.ValidationError('Each social link requires a platform and url.')
+            if '://' not in url and '.' in url and not any(ch.isspace() for ch in url):
+                url = f'https://{url}'
             item['platform'] = platform
             item['url'] = url
         return value
@@ -278,6 +280,8 @@ class DeveloperProfileSerializer(serializers.ModelSerializer):
         value = value.strip()
         if any(ch.isspace() for ch in value):
             raise serializers.ValidationError(f'{field_label} cannot contain spaces.')
+        if '://' not in value and '.' in value:
+            value = f'https://{value}'
         if not (value.startswith('http://') or value.startswith('https://')):
             raise serializers.ValidationError(f'{field_label} must start with http:// or https://.')
         return value
@@ -385,6 +389,8 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
             url = (item.get('url') or '').strip()
             if not platform or not url:
                 raise serializers.ValidationError('Each social link requires a platform and url.')
+            if '://' not in url and '.' in url and not any(ch.isspace() for ch in url):
+                url = f'https://{url}'
             item['platform'] = platform
             item['url'] = url
         return value
