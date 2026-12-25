@@ -1,3 +1,5 @@
+import os
+import time
 import uuid
 # pyrefly: ignore [missing-import]
 from django.db import models
@@ -7,6 +9,20 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 # pyrefly: ignore [missing-import]
 from django.utils.text import slugify
+
+
+def generate_uuid7() -> uuid.UUID:
+    """Generate an RFC 9562 UUIDv7 (compatible with Python 3.12+ and 3.14)."""
+    if hasattr(uuid, "uuid7"):
+        return uuid.uuid7()
+    timestamp_ms = time.time_ns() // 1_000_000
+    rand_bytes = bytearray(os.urandom(10))
+    uuid_bytes = bytearray(16)
+    uuid_bytes[0:6] = timestamp_ms.to_bytes(6, "big")
+    uuid_bytes[6:16] = rand_bytes
+    uuid_bytes[6] = (uuid_bytes[6] & 0x0F) | 0x70  # version 7
+    uuid_bytes[8] = (uuid_bytes[8] & 0x3F) | 0x80  # variant RFC 4122/9562
+    return uuid.UUID(bytes=bytes(uuid_bytes))
 
 
 def build_job_slug(
@@ -43,7 +59,7 @@ class Job(models.Model):
        company = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                    related_name='posted_jobs')
        public_id = models.UUIDField(
-           default=uuid.uuid7,
+           default=generate_uuid7,
            editable=False,
            unique=True,
            db_index=True,
@@ -104,7 +120,7 @@ class Job(models.Model):
 
        def save(self, *args, **kwargs):
            if not self.public_id:
-               self.public_id = uuid.uuid7()
+               self.public_id = generate_uuid7()
            if not self.slug:
                self.slug = build_job_slug(
                    self.title,
