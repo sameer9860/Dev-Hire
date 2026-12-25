@@ -142,7 +142,7 @@ export default function PostJobPage() {
   const onSubmit = (data: JobFormData) => {
     createJob.mutate(data, {
       onSuccess: (job) => {
-        router.push(`/jobs/${job.id}`);
+        router.push(`/jobs/${job.slug || job.id}`);
       },
     });
   };
