@@ -406,7 +406,7 @@ export function CompanyApplicationDetailClient({ id }: { id: number }) {
             </p>
           </div>
           <Link
-            href={`/jobs/${job.id}`}
+            href={`/jobs/${job.slug || job.id}`}
             className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-zinc-950 underline"
           >
             View Job Details
