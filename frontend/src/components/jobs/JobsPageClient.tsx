@@ -391,7 +391,7 @@ function JobsContent() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                   {jobs.map((job, index) => (
-                    <Link href={`/jobs/${job.id}`} key={job.id} className="block hover:scale-[1.01] transition-transform duration-200">
+                    <Link href={`/jobs/${job.slug || job.id}`} key={job.id} className="block hover:scale-[1.01] transition-transform duration-200">
                       <JobCard job={job} index={index} />
                     </Link>
                   ))}
