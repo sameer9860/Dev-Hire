@@ -47,6 +47,8 @@ function metaNumber(item: ActivityLog, key: string): number | undefined {
 function notificationHref(item: ActivityLog, role?: string): string | null {
   const applicationId = metaNumber(item, 'application_id');
   const jobId = metaNumber(item, 'job_id');
+  const jobSlug = metaString(item, 'job_slug');
+  const jobPath = jobSlug || jobId;
 
   if (role === 'company') {
     if (item.action === 'company_job_updated' || item.action === 'company_job_deleted') {
@@ -73,12 +75,12 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
 
   if (role === 'developer') {
     if (item.category === 'job') {
-      if (jobId) return `/jobs/${jobId}`;
+      if (jobPath) return `/jobs/${jobPath}`;
       return '/jobs';
     }
     if (item.category === 'career') return '/dashboard/developer/career';
     if (item.category === 'application') {
-      if (jobId) return `/jobs/${jobId}`;
+      if (jobPath) return `/jobs/${jobPath}`;
       return '/applications';
     }
     if (item.category === 'bookmark') return '/bookmarks';
