@@ -696,7 +696,7 @@ export function PublicProfileClient({ username }: { username: string }) {
                   {profile.recent_jobs.map((job) => (
                     <Link
                       key={job.id}
-                      href={`/jobs/${job.id}`}
+                      href={`/jobs/${job.slug || job.id}`}
                       className="block rounded-xl border border-zinc-200 bg-zinc-50 p-4 transition-colors hover:bg-zinc-100"
                     >
                       <div className="flex items-center justify-between gap-3">
