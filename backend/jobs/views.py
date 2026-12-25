@@ -15,8 +15,11 @@ from .recommendations import get_personalized_recommendations, notify_matching_d
 from accounts.activity import log_activity
 from django.conf import settings
 from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 import logging
+import uuid
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +57,24 @@ class JobViewSet(viewsets.ModelViewSet):
         if user.is_authenticated and getattr(user, 'role', '') == 'company':
             return qs.filter(Q(company=user) | (Q(is_active=True) & ~Q(moderation_status='rejected')))
         return qs.filter(is_active=True).exclude(moderation_status='rejected')
+
+    def get_object(self):
+        queryset = self.filter_queryset(self.get_queryset())
+        lookup_value = str(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field) or '').strip()
+        if not lookup_value:
+            raise Http404
+
+        try:
+            parsed_uuid = uuid.UUID(lookup_value)
+            obj = get_object_or_404(queryset, public_id=parsed_uuid)
+        except ValueError:
+            if lookup_value.isdigit():
+                obj = get_object_or_404(queryset, pk=int(lookup_value))
+            else:
+                obj = get_object_or_404(queryset, slug=lookup_value)
+
+        self.check_object_permissions(self.request, obj)
+        return obj
 
     def get_serializer_class(self):
         if self.action in ['create', 'update', 'partial_update']:
