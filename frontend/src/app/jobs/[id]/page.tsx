@@ -47,7 +47,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function JobDetailPage({ params }: Props) {
   const { id } = await params;
-  const jobId = Number(id);
 
-  return <JobDetailClient jobId={jobId} />;
+  return <JobDetailClient jobId={id} />;
 }
