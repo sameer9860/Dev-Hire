@@ -53,7 +53,7 @@ export function ApplicationCard({ application }: ApplicationCardProps) {
         )}
       </div>
 
-      <Link href={`/jobs/${application.job.id}`}>
+      <Link href={`/jobs/${application.job.slug || application.job.id}`}>
         <Button variant="outline" className="w-full">
           View Job Details
         </Button>
