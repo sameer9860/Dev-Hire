@@ -1,9 +1,27 @@
+import uuid
 # pyrefly: ignore [missing-import]
 from django.db import models
 # pyrefly: ignore [missing-import]
 from django.conf import settings
 # pyrefly: ignore [missing-import]
 from django.core.validators import MinValueValidator
+# pyrefly: ignore [missing-import]
+from django.utils.text import slugify
+
+
+def build_job_slug(
+    title: str,
+    experience_level: str,
+    job_type: str,
+    is_remote: bool,
+    public_id,
+) -> str:
+    base = slugify(title or "job")[:120].strip("-") or "job"
+    level = slugify(experience_level or "mid").replace("-", "")
+    jtype = slugify(job_type or "fulltime").replace("-", "")
+    mode = "remote" if is_remote else "onsite"
+    suffix = str(public_id).split("-")[-1]
+    return f"{base}-{level}-{jtype}-{mode}-{suffix}"[:280]
 
 class Job(models.Model):
        JOB_TYPE = [
@@ -24,6 +42,13 @@ class Job(models.Model):
        ]
        company = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
                                    related_name='posted_jobs')
+       public_id = models.UUIDField(
+           default=uuid.uuid7,
+           editable=False,
+           unique=True,
+           db_index=True,
+       )
+       slug = models.SlugField(max_length=280, unique=True, blank=True)
        title = models.CharField(max_length=200)
        description = models.TextField()
        responsibilities = models.TextField(blank=True, default='')
@@ -76,6 +101,19 @@ class Job(models.Model):
 
        class Meta:
            ordering = ['-created_at']
+
+       def save(self, *args, **kwargs):
+           if not self.public_id:
+               self.public_id = uuid.uuid7()
+           if not self.slug:
+               self.slug = build_job_slug(
+                   self.title,
+                   self.experience_level,
+                   self.job_type,
+                   self.is_remote,
+                   self.public_id,
+               )
+           super().save(*args, **kwargs)
 
        def __str__(self):
            return f"{self.title} at {self.company.company_name}"
