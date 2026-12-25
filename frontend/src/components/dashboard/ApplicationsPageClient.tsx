@@ -300,7 +300,7 @@ export function ApplicationsPageClient() {
                       <td className="px-4 py-3 text-zinc-600">{formatDate(app.applied_at)}</td>
                       <td className="px-4 py-3 text-right">
                         <Link
-                          href={`/jobs/${app.job.id}`}
+                          href={`/jobs/${app.job.slug || app.job.id}`}
                           className="inline-flex items-center gap-1 text-sm font-medium text-zinc-700 hover:text-zinc-950"
                           aria-label={`See details for ${app.job.title}`}
                         >
