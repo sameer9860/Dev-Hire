@@ -410,7 +410,7 @@ export function CompanyJobsClient() {
                       <td className="max-w-xs px-5 py-4">
                         <div className="flex flex-col gap-1">
                           <Link
-                            href={`/jobs/${job.id}`}
+                            href={`/jobs/${job.slug || job.id}`}
                             className="font-semibold text-zinc-900 hover:text-zinc-600 transition"
                           >
                             {job.title}
@@ -498,7 +498,7 @@ export function CompanyJobsClient() {
                             Candidates
                           </Link>
                           <Link
-                            href={`/jobs/${job.id}`}
+                            href={`/jobs/${job.slug || job.id}`}
                             className="inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white p-1.5 text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900"
                             title="View Public Details"
                           >
