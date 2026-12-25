@@ -285,7 +285,7 @@ export function BookmarksPageClient() {
                           <td className="px-4 py-3 text-zinc-500">{index + 1}</td>
                           <td className="px-4 py-3">
                             <Link
-                              href={`/jobs/${item.job.id}`}
+                              href={`/jobs/${item.job.slug || item.job.id}`}
                               className="font-medium text-zinc-900 hover:underline"
                             >
                               {item.job.title}
