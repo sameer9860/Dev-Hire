@@ -76,7 +76,7 @@ function RecentApplicationRow({ application }: { application: Application }) {
         </div>
       </div>
       <Link
-        href={`/jobs/${application.job.id}`}
+        href={`/jobs/${application.job.slug || application.job.id}`}
         className="shrink-0 text-sm font-medium text-zinc-700 hover:text-zinc-950"
       >
         Details
