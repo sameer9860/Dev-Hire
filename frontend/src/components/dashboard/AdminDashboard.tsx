@@ -677,7 +677,7 @@ export function AdminDashboard() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3 className="font-bold text-zinc-900">
-                        <Link href={`/jobs/${job.id}`} className="hover:underline">
+                        <Link href={`/jobs/${job.slug || job.id}`} className="hover:underline">
                           {job.title}
                         </Link>
                       </h3>
