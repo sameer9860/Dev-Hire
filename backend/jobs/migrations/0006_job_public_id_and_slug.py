@@ -1,13 +1,13 @@
-import uuid
 from django.db import migrations, models
 from django.utils.text import slugify
+from jobs.models import generate_uuid7
 
 
 def backfill_job_identifiers(apps, schema_editor):
     Job = apps.get_model("jobs", "Job")
     for job in Job.objects.all():
         if not job.public_id:
-            job.public_id = uuid.uuid7()
+            job.public_id = generate_uuid7()
         if not job.slug:
             base = slugify(job.title or "job")[:120].strip("-") or "job"
             level = slugify(job.experience_level or "mid").replace("-", "")
@@ -39,7 +39,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name="job",
             name="public_id",
-            field=models.UUIDField(default=uuid.uuid7, editable=False, unique=True, db_index=True),
+            field=models.UUIDField(default=generate_uuid7, editable=False, unique=True, db_index=True),
         ),
         migrations.AlterField(
             model_name="job",
