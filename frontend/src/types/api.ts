@@ -96,6 +96,8 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
 
    export interface Job {
      id: number;
+     public_id?: string;
+     slug?: string;
      company: User;
      title: string;
      description: string;
