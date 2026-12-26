@@ -193,6 +193,7 @@ export type UserRole = 'developer' | 'company' | 'admin' | 'guest';
 
    export interface Application {
      id: number;
+     public_id?: string;
      developer: User;
      job: Job;
      cover_letter: string;
