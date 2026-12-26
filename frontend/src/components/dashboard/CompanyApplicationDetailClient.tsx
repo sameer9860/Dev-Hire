@@ -44,7 +44,7 @@ const STATUS_OPTIONS: { value: ApplicationStatus; label: string; color: string }
   { value: 'rejected', label: 'Rejected', color: 'bg-red-50 text-red-800 border-red-200' },
 ];
 
-export function CompanyApplicationDetailClient({ id }: { id: number }) {
+export function CompanyApplicationDetailClient({ id }: { id: number | string }) {
   const router = useRouter();
   const { data: application, isLoading, error } = useApplication(id);
   const updateStatusMutation = useUpdateApplicationStatus();
@@ -55,7 +55,10 @@ export function CompanyApplicationDetailClient({ id }: { id: number }) {
   const [fullModalOpen, setFullModalOpen] = useState(false);
   const [downloadingResume, setDownloadingResume] = useState(false);
   const hasResume = Boolean(application?.resume_url || application?.developer?.resume_url);
-  const { data: resumeData, isLoading: isResumeLoading } = useResumeUrl(application?.id ?? null, hasResume);
+  const { data: resumeData, isLoading: isResumeLoading } = useResumeUrl(
+    application?.public_id ?? application?.id ?? null,
+    hasResume
+  );
 
   useEffect(() => {
     if (application) {
