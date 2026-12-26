@@ -13,15 +13,15 @@ class ApplicationSerializer(serializers.ModelSerializer):
    class Meta:
         model = Application
         fields = '__all__'
-        read_only_fields = ['developer', 'applied_at', 'updated_at']
+        read_only_fields = ['developer', 'public_id', 'applied_at', 'updated_at']
 
 class ApplicationCreateSerializer(serializers.ModelSerializer):
     cover_letter = serializers.CharField(required=False, allow_blank=True, default='', max_length=2000)
 
     class Meta:
         model = Application
-        fields = ['id', 'job', 'cover_letter', 'status', 'applied_at']
-        read_only_fields = ['id', 'status', 'applied_at']
+        fields = ['id', 'public_id', 'job', 'cover_letter', 'status', 'applied_at']
+        read_only_fields = ['id', 'public_id', 'status', 'applied_at']
 
     def validate(self, attrs):
         request = self.context.get('request')
