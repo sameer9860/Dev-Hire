@@ -247,7 +247,7 @@ export function CompanyDashboard() {
                   <div className="flex items-center gap-2 shrink-0">
                     <StatusBadge status={app.status} />
                     <Link
-                      href={`/dashboard/company/applications/${app.id}`}
+                      href={`/dashboard/company/applications/${app.public_id || app.id}`}
                       className="text-xs font-semibold text-zinc-700 hover:text-zinc-950 underline ml-1"
                     >
                       Details
