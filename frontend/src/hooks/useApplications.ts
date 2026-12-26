@@ -37,7 +37,7 @@ export function useApply() {
 
 export function useUpdateApplicationStatus() {
   const queryClient = useQueryClient();
-  return useMutation<Application, Error, { id: number; status: ApplicationStatus; notes?: string }>({
+  return useMutation<Application, Error, { id: number | string; status: ApplicationStatus; notes?: string }>({
     mutationFn: async ({ id, ...body }) => {
       const { data } = await api.patch(`/applications/${id}/status/`, body);
       return data;
@@ -66,7 +66,7 @@ export function useCompanyApplications() {
   });
 }
 
-export function useApplication(id: number) {
+export function useApplication(id: number | string) {
   return useQuery<Application>({
     queryKey: ['application', id],
     queryFn: async () => {
@@ -82,7 +82,7 @@ export function useApplication(id: number) {
  * The raw Supabase URL stored in the DB is never exposed to the UI directly.
  * Set `enabled` to false until the user actually clicks "Preview" or "Download".
  */
-export function useResumeUrl(applicationId: number | null, enabled: boolean = false) {
+export function useResumeUrl(applicationId: number | string | null, enabled: boolean = false) {
   return useQuery<{ resume_url: string | null; expires_in: number; source: string }>({
     queryKey: ['resume-url', applicationId],
     queryFn: async () => {
