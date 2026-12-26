@@ -1,4 +1,7 @@
 import logging
+import uuid
+from django.http import Http404
+from django.shortcuts import get_object_or_404
 # pyrefly: ignore [missing-import]
 from rest_framework import viewsets, permissions, status
 # pyrefly: ignore [missing-import]
@@ -26,6 +29,24 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         elif user.role == 'company':
             return Application.objects.filter(job__company=user).select_related('job', 'developer')
         return Application.objects.none()
+
+    def get_object(self):
+        queryset = self.filter_queryset(self.get_queryset())
+        lookup_value = str(self.kwargs.get(self.lookup_url_kwarg or self.lookup_field) or '').strip()
+        if not lookup_value:
+            raise Http404
+
+        try:
+            parsed_uuid = uuid.UUID(lookup_value)
+            obj = get_object_or_404(queryset, public_id=parsed_uuid)
+        except ValueError:
+            if lookup_value.isdigit():
+                obj = get_object_or_404(queryset, pk=int(lookup_value))
+            else:
+                raise Http404
+
+        self.check_object_permissions(self.request, obj)
+        return obj
 
     def get_serializer_class(self):
         if self.action == 'create':
@@ -56,6 +77,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 'job_id': application.job_id,
                 'job_title': application.job.title,
                 'application_id': application.id,
+                'application_public_id': str(application.public_id),
                 'developer_name': dev_name,
             },
         )
@@ -173,6 +195,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 'job_id': application.job_id,
                 'job_title': application.job.title,
                 'application_id': application.id,
+                'application_public_id': str(application.public_id),
                 'developer_name': dev_name,
             },
         )
@@ -185,6 +208,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 'job_id': application.job_id,
                 'job_title': application.job.title,
                 'application_id': application.id,
+                'application_public_id': str(application.public_id),
                 'company_name': company_name,
             },
         )
@@ -231,6 +255,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                     'job_id': updated_app.job_id,
                     'job_title': updated_app.job.title,
                     'application_id': updated_app.id,
+                    'application_public_id': str(updated_app.public_id),
                     'status': updated_app.status,
                     'developer_name': developer_name,
                 },
