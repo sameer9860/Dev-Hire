@@ -210,3 +210,51 @@ class TestApplicationsAPI:
         assert auth_dev_client.delete(f"/api/applications/{app_pending.id}/").status_code == status.HTTP_204_NO_CONTENT
         assert not Application.objects.filter(pk=app_pending.id).exists()
 
+    def test_application_uuid4_public_id_security(
+        self, auth_dev_client, auth_company_client, sample_job, django_user_model
+    ):
+        import uuid
+        from rest_framework.test import APIClient
+
+        res = auth_dev_client.post(
+            "/api/applications/",
+            {
+                "job": sample_job.id,
+                "cover_letter": "Excited to apply",
+                "public_id": "00000000-0000-4000-8000-000000000000",
+            },
+            format="json",
+        )
+        assert res.status_code == status.HTTP_201_CREATED
+        assert res.data["public_id"] != "00000000-0000-4000-8000-000000000000"
+        parsed = uuid.UUID(res.data["public_id"])
+        assert parsed.version == 4
+
+        pub_id = res.data["public_id"]
+        # Company owner and applicant can retrieve via UUIDv4 public_id
+        assert auth_company_client.get(f"/api/applications/{pub_id}/").status_code == status.HTTP_200_OK
+        assert auth_dev_client.get(f"/api/applications/{pub_id}/").status_code == status.HTTP_200_OK
+
+        # Unrelated user cannot access via public_id -> 404
+        other_dev = django_user_model.objects.create_user(
+            username="other_dev_uuid",
+            email="other_dev_uuid@test.com",
+            password="Password123!",
+            role="developer",
+        )
+        other_client = APIClient()
+        other_client.force_authenticate(user=other_dev)
+        assert other_client.get(f"/api/applications/{pub_id}/").status_code == status.HTTP_404_NOT_FOUND
+
+        # Invalid lookup -> 404
+        assert auth_company_client.get("/api/applications/not-a-uuid/").status_code == status.HTTP_404_NOT_FOUND
+
+        # Company cannot overwrite public_id via PATCH
+        patch_res = auth_company_client.patch(
+            f"/api/applications/{pub_id}/",
+            {"public_id": "11111111-1111-4111-8111-111111111111"},
+            format="json",
+        )
+        assert patch_res.status_code == status.HTTP_200_OK
+        assert patch_res.data["public_id"] == pub_id
+
