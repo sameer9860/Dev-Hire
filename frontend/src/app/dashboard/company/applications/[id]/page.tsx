@@ -9,7 +9,6 @@ export default function ApplicationDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const resolvedParams = use(params);
-  const applicationId = parseInt(resolvedParams.id, 10);
 
-  return <CompanyApplicationDetailClient id={applicationId} />;
+  return <CompanyApplicationDetailClient id={resolvedParams.id} />;
 }
