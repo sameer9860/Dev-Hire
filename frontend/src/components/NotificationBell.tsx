@@ -46,6 +46,8 @@ function metaNumber(item: ActivityLog, key: string): number | undefined {
 /** Role-aware deep link for a notification row */
 function notificationHref(item: ActivityLog, role?: string): string | null {
   const applicationId = metaNumber(item, 'application_id');
+  const applicationPublicId = metaString(item, 'application_public_id');
+  const applicationPath = applicationPublicId || applicationId;
   const jobId = metaNumber(item, 'job_id');
   const jobSlug = metaString(item, 'job_slug');
   const jobPath = jobSlug || jobId;
@@ -59,7 +61,7 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
       item.action === 'application_status_updated' ||
       item.action === 'application_poked'
     ) {
-      if (applicationId) return `/dashboard/company/applications/${applicationId}`;
+      if (applicationPath) return `/dashboard/company/applications/${applicationPath}`;
       if (jobId) return `/dashboard/company/applications?job=${jobId}`;
       return '/dashboard/company/applications';
     }
