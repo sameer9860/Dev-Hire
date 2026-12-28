@@ -464,15 +464,18 @@ function SidebarNav({ collapsed }: { collapsed: boolean }) {
                       <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                         By job role
                       </p>
-                      {companyJobRoles.slice(0, 8).map((job) => (
-                        <Item
-                          key={job.id}
-                          href={`/dashboard/company/applications?job=${job.id}`}
-                          path={`/dashboard/company/applications?job=${job.id}`}
-                          icon={Briefcase}
-                          label={job.title}
-                        />
-                      ))}
+                      {companyJobRoles.slice(0, 8).map((job) => {
+                        const jobKey = job.slug || job.public_id || job.id;
+                        return (
+                          <Item
+                            key={job.id}
+                            href={`/dashboard/company/applications?job=${jobKey}`}
+                            path={`/dashboard/company/applications?job=${jobKey}`}
+                            icon={Briefcase}
+                            label={job.title}
+                          />
+                        );
+                      })}
                       {companyJobRoles.length > 8 && (
                         <Item
                           href="/dashboard/company/applications"
