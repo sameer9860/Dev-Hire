@@ -62,11 +62,11 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
       item.action === 'application_poked'
     ) {
       if (applicationPath) return `/dashboard/company/applications/${applicationPath}`;
-      if (jobId) return `/dashboard/company/applications?job=${jobId}`;
+      if (jobPath) return `/dashboard/company/applications?job=${jobPath}`;
       return '/dashboard/company/applications';
     }
     if (item.action === 'application_withdrawn') {
-      if (jobId) return `/dashboard/company/applications?job=${jobId}`;
+      if (jobPath) return `/dashboard/company/applications?job=${jobPath}`;
       return '/dashboard/company/applications';
     }
     if (item.action === 'direct_message_received') return '/dashboard/messages';
