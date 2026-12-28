@@ -161,7 +161,7 @@ export function useJobMatch(jobId?: number, enabled = true) {
   });
 }
 
-export function useRankedApplicants(jobId?: number | null, enabled = true) {
+export function useRankedApplicants(jobId?: number | string | null, enabled = true) {
   return useQuery<RankedApplicantsResponse>({
     queryKey: ['ranked-applicants', jobId],
     queryFn: async () => {
