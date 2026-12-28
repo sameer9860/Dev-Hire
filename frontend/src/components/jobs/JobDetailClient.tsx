@@ -246,7 +246,7 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                 </div>
               ) : isOwnCompanyJob ? (
                 <Link
-                  href={`/dashboard/company/applications?job=${job.id}`}
+                  href={`/dashboard/company/applications?job=${job.slug || job.id}`}
                   className="inline-flex items-center justify-center rounded-lg bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow"
                 >
                   View Applicants ({job.application_count})
