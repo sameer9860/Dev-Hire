@@ -42,11 +42,10 @@ export function CompanyApplicationsClient() {
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get('tab') as FilterTab) || 'all';
   const jobParam = searchParams.get('job');
-  const selectedJobId = jobParam ? parseInt(jobParam, 10) : null;
 
   const { data: appsData, isLoading, error } = useCompanyApplications();
   const { data: jobsData, isLoading: jobsLoading } = useMyJobs();
-  const { data: rankedData, isLoading: rankedLoading } = useRankedApplicants(selectedJobId, !!selectedJobId);
+  const { data: rankedData, isLoading: rankedLoading } = useRankedApplicants(jobParam, !!jobParam);
   const updateStatusMutation = useUpdateApplicationStatus();
 
   const rankedMap = useMemo(() => {
@@ -61,16 +60,16 @@ export function CompanyApplicationsClient() {
 
   const [activeTab, setActiveTab] = useState<FilterTab>(initialTab);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortOption>(selectedJobId ? 'match' : 'newest');
+  const [sortBy, setSortBy] = useState<SortOption>(jobParam ? 'match' : 'newest');
   const [savedApps, setSavedApps] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
-    if (selectedJobId) {
+    if (jobParam) {
       setSortBy('match');
     } else if (sortBy === 'match') {
       setSortBy('newest');
     }
-  }, [selectedJobId]);
+  }, [jobParam]);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab') as FilterTab;
@@ -80,7 +79,7 @@ export function CompanyApplicationsClient() {
   }, [searchParams]);
 
   const updateUrl = useCallback(
-    (next: { tab?: FilterTab | null; job?: number | null }) => {
+    (next: { tab?: FilterTab | null; job?: number | string | null }) => {
       const params = new URLSearchParams(searchParams.toString());
       if (next.tab !== undefined) {
         if (next.tab && next.tab !== 'all') params.set('tab', next.tab);
@@ -110,6 +109,8 @@ export function CompanyApplicationsClient() {
   const jobsWithApplicants = useMemo(() => {
     const fromJobs = companyJobs.map((job) => ({
       id: job.id,
+      slug: job.slug,
+      public_id: job.public_id,
       title: job.title,
       is_active: job.is_active,
       count: jobApplicantCounts[job.id] ?? job.application_count ?? 0,
@@ -119,7 +120,10 @@ export function CompanyApplicationsClient() {
       return [...fromJobs].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
     }
 
-    const seen = new Map<number, { id: number; title: string; is_active: boolean; count: number }>();
+    const seen = new Map<
+      number,
+      { id: number; slug?: string; public_id?: string; title: string; is_active: boolean; count: number }
+    >();
     allApplications.forEach((app) => {
       const existing = seen.get(app.job.id);
       if (existing) {
@@ -127,6 +131,8 @@ export function CompanyApplicationsClient() {
       } else {
         seen.set(app.job.id, {
           id: app.job.id,
+          slug: app.job.slug,
+          public_id: app.job.public_id,
           title: app.job.title,
           is_active: app.job.is_active,
           count: 1,
@@ -137,14 +143,29 @@ export function CompanyApplicationsClient() {
   }, [companyJobs, allApplications, jobApplicantCounts]);
 
   const selectedJob = useMemo(
-    () => (selectedJobId ? jobsWithApplicants.find((j) => j.id === selectedJobId) : null),
-    [selectedJobId, jobsWithApplicants]
+    () =>
+      jobParam
+        ? jobsWithApplicants.find(
+            (j) =>
+              j.slug === jobParam ||
+              j.public_id === jobParam ||
+              String(j.id) === jobParam
+          ) ?? null
+        : null,
+    [jobParam, jobsWithApplicants]
   );
 
+  const selectedJobId = selectedJob?.id ?? (jobParam && /^\d+$/.test(jobParam) ? Number(jobParam) : null);
+
   const applicationsForJob = useMemo(() => {
-    if (!selectedJobId) return allApplications;
-    return allApplications.filter((app) => app.job.id === selectedJobId);
-  }, [allApplications, selectedJobId]);
+    if (!jobParam) return allApplications;
+    return allApplications.filter(
+      (app) =>
+        app.job.slug === jobParam ||
+        app.job.public_id === jobParam ||
+        String(app.job.id) === jobParam
+    );
+  }, [allApplications, jobParam]);
 
   const tabCounts = useMemo(() => {
     const counts: Record<FilterTab, number> = {
@@ -237,8 +258,8 @@ export function CompanyApplicationsClient() {
     updateUrl({ tab });
   };
 
-  const handleJobSelect = (jobId: number | null) => {
-    updateUrl({ job: jobId });
+  const handleJobSelect = (jobSlugOrId: number | string | null) => {
+    updateUrl({ job: jobSlugOrId });
   };
 
   const formatDate = (dateStr: string) => {
@@ -350,7 +371,7 @@ export function CompanyApplicationsClient() {
                     <button
                       key={job.id}
                       type="button"
-                      onClick={() => handleJobSelect(job.id)}
+                      onClick={() => handleJobSelect(job.slug || job.public_id || job.id)}
                       className={`flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition ${
                         isActive
                           ? 'bg-zinc-950 text-white shadow-sm'
@@ -620,7 +641,7 @@ export function CompanyApplicationsClient() {
                               <div className="flex flex-col">
                                 <button
                                   type="button"
-                                  onClick={() => handleJobSelect(app.job.id)}
+                                  onClick={() => handleJobSelect(app.job.slug || app.job.public_id || app.job.id)}
                                   className="text-left text-xs font-semibold text-zinc-900 transition hover:text-zinc-600"
                                 >
                                   {app.job.title}
