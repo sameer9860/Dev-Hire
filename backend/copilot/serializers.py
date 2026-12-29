@@ -29,6 +29,7 @@ class CopilotDraftMessageSerializer(serializers.Serializer):
     message_type = serializers.ChoiceField(
         choices=[
             'interview_invite',
+            'shortlisted',
             'technical_screen',
             'follow_up',
             'rejection_polite',
