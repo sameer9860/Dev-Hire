@@ -740,6 +740,18 @@ MESSAGE_TEMPLATES = {
             "The {company_name} Hiring Team"
         ),
     },
+    "shortlisted": {
+        "subject": "You've Been Shortlisted: {job_title} at {company_name}",
+        "body": (
+            "Hi {candidate_name},\n\n"
+            "Great news! Your application for the {job_title} role at {company_name} has been shortlisted by our hiring team. "
+            "We were particularly impressed by your experience with {highlight}.\n\n"
+            "{extra_details}\n\n"
+            "We will reach out shortly with the next steps in our hiring process.\n\n"
+            "Best regards,\n"
+            "The {company_name} Hiring Team"
+        ),
+    },
     "technical_screen": {
         "subject": "Next Steps: Technical Screen for {job_title}",
         "body": (
