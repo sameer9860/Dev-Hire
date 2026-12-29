@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   useCopilotSearch,
   useCandidateSummary,
@@ -15,6 +15,9 @@ import {
   InterviewQuestionsResult,
   DraftMessageResult,
 } from '@/hooks/useCopilot';
+import { useMyJobs } from '@/hooks/useJobs';
+import { useCompanyApplications } from '@/hooks/useApplications';
+import type { Application, Job } from '@/types/api';
 import {
   Search,
   Sparkles,
@@ -24,6 +27,8 @@ import {
   MessageSquare,
   Mic,
   ChevronRight,
+  ChevronDown,
+  Briefcase,
   CheckCircle2,
   XCircle,
   Star,
@@ -89,6 +94,333 @@ function CopyButton({ text }: { text: string }) {
       {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
       {copied ? 'Copied' : 'Copy'}
     </button>
+  );
+}
+
+function getApplicantLabel(app: Application): string {
+  const dev = app.developer;
+  const fullName = [dev?.first_name, dev?.last_name].filter(Boolean).join(' ').trim();
+  return fullName || dev?.username || `Applicant #${app.id}`;
+}
+
+function JobTitlePicker({
+  jobs,
+  selectedJob,
+  onSelect,
+  accentClass = 'focus:border-indigo-400 focus:ring-indigo-100',
+  placeholder = 'Type or select an active job title...',
+}: {
+  jobs: Job[];
+  selectedJob: Job | null;
+  onSelect: (job: Job | null) => void;
+  accentClass?: string;
+  placeholder?: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setQuery(selectedJob ? selectedJob.title : '');
+  }, [selectedJob]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q || (selectedJob && query === selectedJob.title)) return jobs;
+    return jobs.filter(
+      (j) =>
+        j.title.toLowerCase().includes(q) ||
+        (j.location || '').toLowerCase().includes(q)
+    );
+  }, [jobs, query, selectedJob]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative flex items-center">
+        <Briefcase className="pointer-events-none absolute left-3.5 h-4 w-4 text-zinc-400" />
+        <input
+          type="text"
+          value={query}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+            if (selectedJob && e.target.value !== selectedJob.title) {
+              onSelect(null);
+            }
+          }}
+          placeholder={placeholder}
+          className={`w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-10 pr-16 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:bg-white focus:ring-2 ${accentClass}`}
+        />
+        <div className="absolute right-2.5 flex items-center gap-1">
+          {selectedJob && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelect(null);
+                setQuery('');
+                setOpen(true);
+              }}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+              aria-label="Clear job selection"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+            aria-label="Toggle active jobs list"
+          >
+            <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {open && (
+        <div className="absolute z-30 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+          {filtered.length === 0 ? (
+            <p className="px-3 py-2.5 text-xs text-zinc-400">
+              {jobs.length === 0 ? 'No active jobs found.' : 'No matching active jobs.'}
+            </p>
+          ) : (
+            filtered.map((job) => {
+              const active = selectedJob?.id === job.id;
+              return (
+                <button
+                  key={job.id}
+                  type="button"
+                  onClick={() => {
+                    onSelect(job);
+                    setQuery(job.title);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                    active ? 'bg-zinc-900 text-white' : 'text-zinc-800 hover:bg-zinc-100'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{job.title}</p>
+                    <p className={`truncate text-[11px] ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                      {job.is_remote ? 'Remote' : job.location} · {job.application_count ?? 0} applicant
+                      {(job.application_count ?? 0) === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      active ? 'bg-zinc-700 text-zinc-100' : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    Active
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ApplicantPicker({
+  applications,
+  selectedIds,
+  onChange,
+  multiple = false,
+  maxSelect = 4,
+  disabled = false,
+  accentClass = 'focus:border-indigo-400 focus:ring-indigo-100',
+  placeholder = 'Type candidate name or select from dropdown...',
+}: {
+  applications: Application[];
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+  multiple?: boolean;
+  maxSelect?: number;
+  disabled?: boolean;
+  accentClass?: string;
+  placeholder?: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const selectedApps = useMemo(
+    () => applications.filter((a) => selectedIds.includes(a.id)),
+    [applications, selectedIds]
+  );
+
+  useEffect(() => {
+    if (!multiple) {
+      setQuery(selectedApps[0] ? getApplicantLabel(selectedApps[0]) : '');
+    }
+  }, [multiple, selectedApps]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [open]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const singleMatch = !multiple && selectedApps[0] && query === getApplicantLabel(selectedApps[0]);
+    if (!q || singleMatch) return applications;
+    return applications.filter((app) => {
+      const label = getApplicantLabel(app).toLowerCase();
+      const email = (app.developer?.email || '').toLowerCase();
+      const headline = (app.developer?.headline || '').toLowerCase();
+      const skills = (app.developer?.skills || []).join(' ').toLowerCase();
+      return label.includes(q) || email.includes(q) || headline.includes(q) || skills.includes(q);
+    });
+  }, [applications, query, multiple, selectedApps]);
+
+  const toggleApp = (app: Application) => {
+    if (multiple) {
+      if (selectedIds.includes(app.id)) {
+        onChange(selectedIds.filter((id) => id !== app.id));
+      } else {
+        if (selectedIds.length >= maxSelect) {
+          toast.info(`You can select up to ${maxSelect} applicants.`);
+          return;
+        }
+        onChange([...selectedIds, app.id]);
+      }
+      setQuery('');
+    } else {
+      onChange([app.id]);
+      setQuery(getApplicantLabel(app));
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="space-y-2">
+      {multiple && selectedApps.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedApps.map((app) => (
+            <span
+              key={app.id}
+              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800"
+            >
+              <span>{getApplicantLabel(app)}</span>
+              <button
+                type="button"
+                onClick={() => onChange(selectedIds.filter((id) => id !== app.id))}
+                className="rounded-full p-0.5 text-blue-500 hover:bg-blue-200/70 hover:text-blue-900"
+                aria-label={`Remove ${getApplicantLabel(app)}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="relative">
+        <div className="relative flex items-center">
+          <Users className="pointer-events-none absolute left-3.5 h-4 w-4 text-zinc-400" />
+          <input
+            type="text"
+            disabled={disabled}
+            value={query}
+            onFocus={() => !disabled && setOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpen(true);
+              if (!multiple && selectedIds.length > 0) {
+                onChange([]);
+              }
+            }}
+            placeholder={disabled ? 'Select a job title first...' : placeholder}
+            className={`w-full rounded-xl border border-zinc-200 bg-zinc-50 py-2.5 pl-10 pr-16 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:bg-white focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${accentClass}`}
+          />
+          <div className="absolute right-2.5 flex items-center gap-1">
+            {!multiple && selectedIds.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange([]);
+                  setQuery('');
+                  setOpen(true);
+                }}
+                className="rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700"
+                aria-label="Clear applicant"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => !disabled && setOpen((v) => !v)}
+              className="rounded p-1 text-zinc-400 hover:bg-zinc-200/70 hover:text-zinc-700 disabled:opacity-40"
+              aria-label="Toggle applicants list"
+            >
+              <ChevronDown className={`h-4 w-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        </div>
+
+        {open && !disabled && (
+          <div className="absolute z-30 mt-1.5 max-h-60 w-full overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+            {filtered.length === 0 ? (
+              <p className="px-3 py-2.5 text-xs text-zinc-400">
+                {applications.length === 0
+                  ? 'No applicants for this job yet.'
+                  : 'No matching applicants found.'}
+              </p>
+            ) : (
+              filtered.map((app) => {
+                const isSelected = selectedIds.includes(app.id);
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => toggleApp(app)}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition ${
+                      isSelected ? 'bg-zinc-900 text-white' : 'text-zinc-800 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{getApplicantLabel(app)}</p>
+                      <p className={`truncate text-[11px] ${isSelected ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                        {app.developer?.headline || app.developer?.email}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize ${
+                        isSelected ? 'bg-zinc-700 text-zinc-100' : 'bg-zinc-100 text-zinc-600'
+                      }`}
+                    >
+                      {app.status}
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -402,23 +734,42 @@ function SearchTab() {
 // ── Compare Tab ───────────────────────────────────────────────────────────────
 
 function CompareTab() {
-  const [idsInput, setIdsInput] = useState('');
-  const [jobId, setJobId] = useState('');
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
   const [result, setResult] = useState<ComparisonResult | null>(null);
   const compareMutation = useCopilotCompare();
 
+  const { data: jobsData } = useMyJobs();
+  const { data: appsData } = useCompanyApplications();
+
+  const activeJobs = useMemo(
+    () => (jobsData?.results ?? []).filter((j) => j.is_active),
+    [jobsData]
+  );
+
+  const jobApplications = useMemo(() => {
+    const all = appsData?.results ?? [];
+    if (!selectedJob) return [];
+    return all.filter((app) => app.job?.id === selectedJob.id);
+  }, [appsData, selectedJob]);
+
+  const handleJobSelect = (job: Job | null) => {
+    setSelectedJob(job);
+    setSelectedAppIds([]);
+  };
+
   const handleCompare = async () => {
-    const ids = idsInput
-      .split(',')
-      .map((s) => parseInt(s.trim(), 10))
-      .filter((n) => !isNaN(n));
-    if (ids.length < 2) {
-      toast.error('Enter at least 2 application IDs separated by commas.');
+    if (!selectedJob) {
+      toast.error('Please select an active job title first.');
       return;
     }
-    const payload: { application_ids: number[]; job_id?: number } = { application_ids: ids };
-    if (jobId) payload.job_id = Number(jobId);
-    const data = await compareMutation.mutateAsync(payload).catch(() => null);
+    if (selectedAppIds.length < 2) {
+      toast.error('Select at least 2 applicants to compare.');
+      return;
+    }
+    const data = await compareMutation
+      .mutateAsync({ application_ids: selectedAppIds, job_id: selectedJob.id })
+      .catch(() => null);
     if (data) setResult(data);
   };
 
@@ -431,41 +782,52 @@ function CompareTab() {
           </div>
           <div>
             <p className="text-sm font-semibold text-zinc-900">Side-by-Side Comparison</p>
-            <p className="text-xs text-zinc-500">Compare 2–4 candidates for the same role</p>
+            <p className="text-xs text-zinc-500">Pick an active job, then choose 2–4 applicants to compare</p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <input
-            type="text"
-            value={idsInput}
-            onChange={(e) => setIdsInput(e.target.value)}
-            placeholder="Application IDs: 12, 34, 56"
-            className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-          />
-          <input
-            type="number"
-            value={jobId}
-            onChange={(e) => setJobId(e.target.value)}
-            placeholder="Job ID (opt)"
-            className="w-32 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
-          />
-          <button
-            onClick={handleCompare}
-            disabled={compareMutation.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
-          >
-            {compareMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <GitCompare className="h-4 w-4" />
-            )}
-            Compare
-          </button>
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">1. Job Title</label>
+            <JobTitlePicker
+              jobs={activeJobs}
+              selectedJob={selectedJob}
+              onSelect={handleJobSelect}
+              accentClass="focus:border-blue-400 focus:ring-blue-100"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
+              2. Select Applicants ({selectedAppIds.length}/4)
+            </label>
+            <ApplicantPicker
+              applications={jobApplications}
+              selectedIds={selectedAppIds}
+              onChange={setSelectedAppIds}
+              multiple={true}
+              maxSelect={4}
+              disabled={!selectedJob}
+              accentClass="focus:border-blue-400 focus:ring-blue-100"
+              placeholder="Type candidate name or click to select 2–4 applicants..."
+            />
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              onClick={handleCompare}
+              disabled={compareMutation.isPending || selectedAppIds.length < 2}
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+            >
+              {compareMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <GitCompare className="h-4 w-4" />
+              )}
+              Compare Candidates
+            </button>
+          </div>
         </div>
-        <p className="mt-2 text-xs text-zinc-400">
-          Find Application IDs in your Applications page. Enter 2–4 IDs separated by commas.
-        </p>
       </div>
 
       {result && (
@@ -561,9 +923,24 @@ function CompareTab() {
 // ── Interview Tab ─────────────────────────────────────────────────────────────
 
 function InterviewTab() {
-  const [appId, setAppId] = useState('');
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
   const [result, setResult] = useState<InterviewQuestionsResult | null>(null);
   const questionsMutation = useInterviewQuestions();
+
+  const { data: jobsData } = useMyJobs();
+  const { data: appsData } = useCompanyApplications();
+
+  const activeJobs = useMemo(
+    () => (jobsData?.results ?? []).filter((j) => j.is_active),
+    [jobsData]
+  );
+
+  const jobApplications = useMemo(() => {
+    const all = appsData?.results ?? [];
+    if (!selectedJob) return [];
+    return all.filter((app) => app.job?.id === selectedJob.id);
+  }, [appsData, selectedJob]);
 
   const categoryColors: Record<string, string> = {
     technical: 'bg-blue-50 text-blue-700 border-blue-200',
@@ -572,10 +949,15 @@ function InterviewTab() {
     situational: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   };
 
+  const handleJobSelect = (job: Job | null) => {
+    setSelectedJob(job);
+    setSelectedAppIds([]);
+  };
+
   const handleGenerate = async () => {
-    const id = parseInt(appId, 10);
+    const id = selectedAppIds[0];
     if (!id) {
-      toast.error('Enter a valid Application ID.');
+      toast.error('Please select a job and an applicant.');
       return;
     }
     const data = await questionsMutation.mutateAsync({ application_id: id }).catch(() => null);
@@ -591,30 +973,47 @@ function InterviewTab() {
           </div>
           <div>
             <p className="text-sm font-semibold text-zinc-900">AI Interview Questions</p>
-            <p className="text-xs text-zinc-500">Tailored technical & behavioral questions for a specific applicant</p>
+            <p className="text-xs text-zinc-500">Select an active job and applicant to generate tailored questions</p>
           </div>
         </div>
 
-        <div className="flex gap-3">
-          <input
-            type="number"
-            value={appId}
-            onChange={(e) => setAppId(e.target.value)}
-            placeholder="Application ID"
-            className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
-          />
-          <button
-            onClick={handleGenerate}
-            disabled={questionsMutation.isPending || !appId}
-            className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:opacity-60"
-          >
-            {questionsMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            Generate
-          </button>
+        <div className="space-y-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">1. Job Title</label>
+            <JobTitlePicker
+              jobs={activeJobs}
+              selectedJob={selectedJob}
+              onSelect={handleJobSelect}
+              accentClass="focus:border-purple-400 focus:ring-purple-100"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">2. Applicant</label>
+            <ApplicantPicker
+              applications={jobApplications}
+              selectedIds={selectedAppIds}
+              onChange={setSelectedAppIds}
+              multiple={false}
+              disabled={!selectedJob}
+              accentClass="focus:border-purple-400 focus:ring-purple-100"
+            />
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              onClick={handleGenerate}
+              disabled={questionsMutation.isPending || selectedAppIds.length === 0}
+              className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:opacity-60"
+            >
+              {questionsMutation.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              Generate Questions
+            </button>
+          </div>
         </div>
       </div>
 
@@ -675,13 +1074,15 @@ function InterviewTab() {
 
 const MESSAGE_TYPES = [
   { value: 'interview_invite', label: 'Interview Invite' },
+  { value: 'shortlisted', label: 'Shortlisted' },
   { value: 'rejection', label: 'Rejection' },
   { value: 'follow_up', label: 'Follow-Up' },
   { value: 'offer', label: 'Job Offer' },
 ];
 
 function MessageTab() {
-  const [appId, setAppId] = useState('');
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
   const [msgType, setMsgType] = useState('interview_invite');
   const [extraDetails, setExtraDetails] = useState('');
   const [result, setResult] = useState<DraftMessageResult | null>(null);
@@ -689,10 +1090,30 @@ function MessageTab() {
   const draftMutation = useDraftMessage();
   const sendMutation = useSendDraftMessage();
 
+  const { data: jobsData } = useMyJobs();
+  const { data: appsData } = useCompanyApplications();
+
+  const activeJobs = useMemo(
+    () => (jobsData?.results ?? []).filter((j) => j.is_active),
+    [jobsData]
+  );
+
+  const jobApplications = useMemo(() => {
+    const all = appsData?.results ?? [];
+    if (!selectedJob) return [];
+    return all.filter((app) => app.job?.id === selectedJob.id);
+  }, [appsData, selectedJob]);
+
+  const handleJobSelect = (job: Job | null) => {
+    setSelectedJob(job);
+    setSelectedAppIds([]);
+    setSent(false);
+  };
+
   const handleDraft = async () => {
-    const id = parseInt(appId, 10);
+    const id = selectedAppIds[0];
     if (!id) {
-      toast.error('Enter a valid Application ID.');
+      toast.error('Please select a job and an applicant.');
       return;
     }
     setSent(false);
@@ -704,7 +1125,7 @@ function MessageTab() {
 
   const handleSend = async () => {
     if (!result) return;
-    const id = parseInt(appId, 10);
+    const id = selectedAppIds[0];
     if (!id) return;
     const res = await sendMutation
       .mutateAsync({ application_id: id, subject: result.subject, body: result.body })
@@ -724,42 +1145,70 @@ function MessageTab() {
           </div>
           <div>
             <p className="text-sm font-semibold text-zinc-900">Draft Recruiter Message</p>
-            <p className="text-xs text-zinc-500">Personalized outreach tailored to the candidate&apos;s profile</p>
+            <p className="text-xs text-zinc-500">Pick a job, choose an applicant, select message type, and refine with optional notes</p>
           </div>
         </div>
 
         <div className="space-y-3">
-          <div className="flex gap-3">
-            <input
-              type="number"
-              value={appId}
-              onChange={(e) => setAppId(e.target.value)}
-              placeholder="Application ID"
-              className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">1. Job Title</label>
+            <JobTitlePicker
+              jobs={activeJobs}
+              selectedJob={selectedJob}
+              onSelect={handleJobSelect}
+              accentClass="focus:border-emerald-400 focus:ring-emerald-100"
             />
-            <select
-              value={msgType}
-              onChange={(e) => setMsgType(e.target.value)}
-              className="rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-3 text-sm text-zinc-900 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-            >
-              {MESSAGE_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
           </div>
-          <textarea
-            value={extraDetails}
-            onChange={(e) => setExtraDetails(e.target.value)}
-            placeholder="Optional: Add extra context (e.g. interview time, specific role details, salary range...)"
-            rows={2}
-            className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-          />
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-zinc-700">2. Applicant</label>
+              <ApplicantPicker
+                applications={jobApplications}
+                selectedIds={selectedAppIds}
+                onChange={(ids) => {
+                  setSelectedAppIds(ids);
+                  setSent(false);
+                }}
+                multiple={false}
+                disabled={!selectedJob}
+                accentClass="focus:border-emerald-400 focus:ring-emerald-100"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-zinc-700">3. Message Type</label>
+              <select
+                value={msgType}
+                onChange={(e) => setMsgType(e.target.value)}
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+              >
+                {MESSAGE_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
+              Additional Details (optional)
+            </label>
+            <textarea
+              value={extraDetails}
+              onChange={(e) => setExtraDetails(e.target.value)}
+              placeholder="Optional: Add extra context (e.g. interview time, panel details, next steps, feedback...)"
+              rows={2}
+              className="w-full resize-none rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm outline-none placeholder:text-zinc-400 focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+
           <button
             onClick={handleDraft}
-            disabled={draftMutation.isPending || !appId}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+            disabled={draftMutation.isPending || selectedAppIds.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
           >
             {draftMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
