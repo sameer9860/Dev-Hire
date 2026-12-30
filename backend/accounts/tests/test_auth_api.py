@@ -529,3 +529,48 @@ class TestAuthenticationAPI:
         res_photo = auth_company_client.post("/api/auth/company-photos/", {"file": bad_photo}, format="multipart")
         assert res_photo.status_code == status.HTTP_400_BAD_REQUEST
 
+    def test_otp_request_rate_limits_and_no_enumeration(self, api_client, developer_user):
+        from django.core.cache import cache
+        from accounts import views as accounts_views
+
+        accounts_views.PasswordResetRateLimiter._requests.clear()
+        cache.clear()
+
+        # ReactivateRequestOTPView must not leak email/username or send OTP for active accounts
+        res_active = api_client.post(
+            "/api/auth/reactivate/request-otp/",
+            {"identifier": developer_user.username},
+            format="json",
+        )
+        assert res_active.status_code == status.HTTP_200_OK
+        assert "email" not in res_active.data
+        assert "username" not in res_active.data
+        assert cache.get(f"reactivate_otp:{developer_user.email.lower()}") is None
+
+        # Inactive account gets same generic response without leaking email/username
+        inactive = User.objects.create_user(
+            username="inactivedev",
+            email="inactivedev@example.com",
+            password="Password123!",
+            role="developer",
+            is_active=False,
+        )
+        res_inactive = api_client.post(
+            "/api/auth/reactivate/request-otp/",
+            {"identifier": inactive.username},
+            format="json",
+        )
+        assert res_inactive.status_code == status.HTTP_200_OK
+        assert res_inactive.data == res_active.data
+        assert "otp" not in res_inactive.data
+        assert cache.get("reactivate_otp:inactivedev@example.com") is not None
+
+        # ResendRegistrationOTPView enforces rate limit (429 after 5 requests)
+        accounts_views.PasswordResetRateLimiter._requests.clear()
+        for _ in range(5):
+            r = api_client.post("/api/auth/resend-registration-otp/", {"email": "inactivedev@example.com"})
+            assert r.status_code == status.HTTP_200_OK
+            assert "otp" not in r.data
+        r_limited = api_client.post("/api/auth/resend-registration-otp/", {"email": "inactivedev@example.com"})
+        assert r_limited.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
