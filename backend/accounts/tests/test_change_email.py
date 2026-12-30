@@ -56,3 +56,23 @@ class TestChangeEmailFlow:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "company email" in str(response.data).lower()
+
+    def test_change_email_request_rate_limited(self, auth_dev_client):
+        from accounts import views as accounts_views
+
+        accounts_views.PasswordResetRateLimiter._requests.clear()
+        for idx in range(5):
+            res = auth_dev_client.post(
+                "/api/auth/change-email/request/",
+                {"new_email": f"newemail{idx}@example.com"},
+                format="json",
+            )
+            assert res.status_code == status.HTTP_200_OK
+            assert "otp" not in res.data
+
+        res_limited = auth_dev_client.post(
+            "/api/auth/change-email/request/",
+            {"new_email": "newemail99@example.com"},
+            format="json",
+        )
+        assert res_limited.status_code == status.HTTP_429_TOO_MANY_REQUESTS
