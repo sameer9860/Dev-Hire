@@ -64,10 +64,9 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
                 user.save(update_fields=['is_active'])
 
         if not user.is_active:
-            import random
             from django.core.cache import cache
             from django.conf import settings
-            from .email_utils import send_mail_async
+            from .email_utils import generate_otp, send_mail_async
 
             clean_email = (user.email or '').strip().lower()
             cache_key = f"reactivate_otp:{clean_email}"
@@ -77,7 +76,7 @@ class EmailTokenObtainPairSerializer(TokenObtainPairSerializer):
             if existing_data and existing_data.get('otp'):
                 otp_code = existing_data['otp']
             else:
-                otp_code = f"{random.randint(100000, 999999)}"
+                otp_code = generate_otp()
                 otp_payload = {'otp': otp_code, 'user_id': user.id, 'attempts': 0, 'email': user.email}
                 cache.set(cache_key, otp_payload, timeout=600)
                 if user.username:
