@@ -28,7 +28,7 @@ from django.utils.encoding import force_bytes, force_str
 from django.contrib.auth.tokens import default_token_generator
 from django.conf import settings
 from django.core.mail import send_mail
-from .email_utils import send_mail_async
+from .email_utils import generate_otp, send_mail_async
 from django.db.models import Q
 from django.core.cache import cache
 import logging
@@ -128,6 +128,29 @@ class PasswordResetRateLimiter:
         cls._requests.setdefault(key, []).append(time.time())
 
 
+def _otp_rate_limit_response(scope: str, identifier: str, request, detail: str):
+    """Return a 429 Response if the OTP request exceeds rate limits, else None."""
+    ip = _get_client_ip(request)
+    id_key = f'{scope}:id:{identifier}'
+    ip_key = f'{scope}:ip:{ip}'
+    if PasswordResetRateLimiter.is_limited(id_key) or PasswordResetRateLimiter.is_limited(ip_key):
+        retry_seconds = max(
+            PasswordResetRateLimiter.seconds_until_reset(id_key),
+            PasswordResetRateLimiter.seconds_until_reset(ip_key),
+        )
+        return Response(
+            {'detail': detail, 'retry_after': retry_seconds},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    return None
+
+
+def _record_otp_rate_limit(scope: str, identifier: str, request) -> None:
+    ip = _get_client_ip(request)
+    PasswordResetRateLimiter.record(f'{scope}:id:{identifier}')
+    PasswordResetRateLimiter.record(f'{scope}:ip:{ip}')
+
+
 class EmailTokenObtainPairView(TokenObtainPairView):
     serializer_class = EmailTokenObtainPairSerializer
 
@@ -176,7 +199,7 @@ class RegisterView(generics.CreateAPIView):
             user.is_active = False
             user.save(update_fields=['is_active'])
 
-            otp_code = f"{random.randint(100000, 999999)}"
+            otp_code = generate_otp()
             cache_key = f"registration_otp:{user.email.strip().lower()}"
             cache.set(
                 cache_key,
@@ -286,13 +309,20 @@ class ResendRegistrationOTPView(APIView):
         if not email:
             return Response({'detail': 'Email is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        limited = _otp_rate_limit_response(
+            'resend_reg', email, request, 'Too many verification code requests. Try again later.'
+        )
+        if limited:
+            return limited
+
         try:
             user = User.objects.get(email__iexact=email, is_active=False)
         except User.DoesNotExist:
+            _record_otp_rate_limit('resend_reg', email, request)
             # Don't reveal whether the account exists
             return Response({'detail': 'If an unverified account exists for this email, a new code has been sent.'})
 
-        otp_code = f"{random.randint(100000, 999999)}"
+        otp_code = generate_otp()
         cache_key = f"registration_otp:{email}"
         cache.set(
             cache_key,
@@ -311,6 +341,7 @@ class ResendRegistrationOTPView(APIView):
             recipient_list=[user.email],
             fail_silently=True,
         )
+        _record_otp_rate_limit('resend_reg', email, request)
 
         return Response({'detail': 'A new verification code has been sent to your email.'})
 
@@ -478,7 +509,13 @@ class ChangeEmailRequestView(APIView):
 
         new_email = serializer.validated_data['new_email']
         user = request.user
-        otp_code = f"{random.randint(100000, 999999)}"
+        limited = _otp_rate_limit_response(
+            'change_email', str(user.pk), request, 'Too many email verification requests. Try again later.'
+        )
+        if limited:
+            return limited
+
+        otp_code = generate_otp()
         verification_token = secrets.token_urlsafe(32)
         cache_key = _email_change_cache_key(user.pk, new_email)
         cache.set(
@@ -503,6 +540,7 @@ class ChangeEmailRequestView(APIView):
         )
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None)
         send_mail_async(subject, message, from_email, [new_email], fail_silently=True)
+        _record_otp_rate_limit('change_email', str(user.pk), request)
 
         return Response(
             {'detail': 'Verification code sent to your new email. Confirm it before the email is updated.'},
@@ -1066,7 +1104,7 @@ class PasswordResetRequestView(APIView):
             )
 
         # Generate 6-digit numeric OTP code
-        otp_code = f"{random.randint(100000, 999999)}"
+        otp_code = generate_otp()
         cache_key = f'pwreset_otp:{email}'
         cache.set(
             cache_key,
@@ -1645,15 +1683,26 @@ class ReactivateRequestOTPView(APIView):
         if not identifier:
             return Response({'detail': 'Email or username is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
+        limited = _otp_rate_limit_response(
+            'reactivate', identifier, request, 'Too many reactivation requests. Try again later.'
+        )
+        if limited:
+            return limited
+
+        generic_response = {
+            'detail': 'If an inactive account exists for this email or username, a verification code has been sent.'
+        }
+
         user = User.objects.filter(email__iexact=identifier).first()
         if not user:
             user = User.objects.filter(username__iexact=identifier).first()
 
-        if not user:
-            return Response({'detail': 'If an inactive account exists for this email or username, a verification code has been sent.'})
+        if not user or user.is_active:
+            _record_otp_rate_limit('reactivate', identifier, request)
+            return Response(generic_response)
 
         clean_email = (user.email or '').strip().lower()
-        otp_code = f"{random.randint(100000, 999999)}"
+        otp_code = generate_otp()
         otp_payload = {'otp': otp_code, 'user_id': user.id, 'attempts': 0, 'email': user.email}
 
         cache_key = f"reactivate_otp:{clean_email}"
@@ -1675,11 +1724,8 @@ class ReactivateRequestOTPView(APIView):
                 fail_silently=True,
             )
 
-        return Response({
-            'detail': f'A new 6-digit verification code has been sent to {user.email or "your registered email"}.',
-            'email': user.email or clean_email,
-            'username': user.username,
-        })
+        _record_otp_rate_limit('reactivate', identifier, request)
+        return Response(generic_response)
 
 
 class ReactivateVerifyOTPView(APIView):
