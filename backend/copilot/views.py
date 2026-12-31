@@ -6,6 +6,7 @@ from rest_framework.response import Response
 
 from applications.models import Application
 from jobs.models import Job
+from accounts.activity import log_activity
 from .serializers import (
     CopilotSearchSerializer,
     CopilotSummarySerializer,
@@ -206,6 +207,21 @@ class CopilotViewSet(viewsets.ViewSet):
             api_key=self._get_api_key(),
         )
 
+        candidate_names = [c["name"] for c in candidates]
+        log_activity(
+            request.user,
+            category="application",
+            action="copilot_candidates_compared",
+            message=f"Compared {len(candidates)} candidates for {job.title}",
+            metadata={
+                "job_id": job.id,
+                "job_slug": getattr(job, "slug", "") or "",
+                "job_title": job.title,
+                "application_ids": [a.id for a in apps],
+                "candidate_names": candidate_names,
+            },
+        )
+
         return Response(comparison, status=status.HTTP_200_OK)
 
     # ── POST /api/copilot/interview-questions/ ───────────────────────────────
@@ -238,6 +254,21 @@ class CopilotViewSet(viewsets.ViewSet):
             candidate=candidate,
             job_info=job_info,
             api_key=self._get_api_key(),
+        )
+
+        log_activity(
+            request.user,
+            category="application",
+            action="copilot_interview_prep",
+            message=f"Generated interview questions for {candidate['name']} ({app.job.title})",
+            metadata={
+                "application_id": app.id,
+                "application_public_id": str(app.public_id) if getattr(app, "public_id", None) else "",
+                "job_id": app.job.id,
+                "job_slug": getattr(app.job, "slug", "") or "",
+                "job_title": app.job.title,
+                "developer_name": candidate["name"],
+            },
         )
 
         return Response(questions, status=status.HTTP_200_OK)
@@ -279,6 +310,23 @@ class CopilotViewSet(viewsets.ViewSet):
             api_key=self._get_api_key(),
         )
 
+        label = msg_type.replace("_", " ")
+        log_activity(
+            request.user,
+            category="application",
+            action="copilot_message_drafted",
+            message=f"Drafted {label} message for {candidate['name']} ({app.job.title})",
+            metadata={
+                "application_id": app.id,
+                "application_public_id": str(app.public_id) if getattr(app, "public_id", None) else "",
+                "job_id": app.job.id,
+                "job_slug": getattr(app.job, "slug", "") or "",
+                "job_title": app.job.title,
+                "developer_name": candidate["name"],
+                "message_type": msg_type,
+            },
+        )
+
         return Response(draft, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="send-draft")
@@ -311,9 +359,9 @@ class CopilotViewSet(viewsets.ViewSet):
 
         developer = app.developer
         sender = request.user
+        dev_name = f"{developer.first_name} {developer.last_name}".strip() or developer.username
 
         from accounts.models import DirectMessage
-        from accounts.activity import log_activity
 
         message_obj = DirectMessage.objects.create(
             sender=sender,
@@ -330,6 +378,22 @@ class CopilotViewSet(viewsets.ViewSet):
             metadata={
                 "sender_id": sender.id,
                 "sender_username": sender.username,
+                "message_id": message_obj.id,
+            },
+        )
+
+        log_activity(
+            sender,
+            category="application",
+            action="copilot_message_sent",
+            message=f"Sent message to {dev_name} ({app.job.title})",
+            metadata={
+                "application_id": app.id,
+                "application_public_id": str(app.public_id) if getattr(app, "public_id", None) else "",
+                "job_id": app.job.id,
+                "job_slug": getattr(app.job, "slug", "") or "",
+                "job_title": app.job.title,
+                "developer_name": dev_name,
                 "message_id": message_obj.id,
             },
         )
