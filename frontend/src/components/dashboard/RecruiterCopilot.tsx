@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import {
   useCopilotSearch,
   useCandidateSummary,
@@ -43,6 +44,7 @@ import {
   X,
   BarChart3,
   Send,
+  ExternalLink,
 } from 'lucide-react';
 import { UserAvatar } from '@/components/UserAvatar';
 import { toast } from 'sonner';
@@ -731,9 +733,34 @@ function SearchTab() {
   );
 }
 
+function SelectedApplicantBar({ application }: { application?: Application }) {
+  if (!application) return null;
+  const appPath = application.public_id || application.id;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2 text-xs">
+      <div className="flex items-center gap-2">
+        <span className="text-zinc-500">Pipeline Status:</span>
+        <span className="rounded-full border border-zinc-200 bg-white px-2.5 py-0.5 font-semibold capitalize text-zinc-700">
+          {application.status}
+        </span>
+      </div>
+      <Link
+        href={`/dashboard/company/applications/${appPath}`}
+        className="inline-flex items-center gap-1 font-semibold text-zinc-700 hover:text-zinc-900"
+      >
+        View Application <ExternalLink className="h-3 w-3" />
+      </Link>
+    </div>
+  );
+}
+
 // ── Compare Tab ───────────────────────────────────────────────────────────────
 
-function CompareTab() {
+function CompareTab({
+  onHandoff,
+}: {
+  onHandoff?: (tab: 'interview' | 'message', job: Job, appId: number) => void;
+}) {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
   const [result, setResult] = useState<ComparisonResult | null>(null);
@@ -850,69 +877,116 @@ function CompareTab() {
 
           {/* Candidate Cards */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {(result.candidates ?? []).map((c, idx) => (
-              <div
-                key={idx}
-                className={`rounded-2xl border p-5 ${
-                  c.name === result.recommended_candidate
-                    ? 'border-emerald-200 bg-emerald-50/40'
-                    : 'border-zinc-200 bg-white'
-                }`}
-              >
-                <div className="mb-3 flex items-start justify-between gap-2">
-                  <p className="font-semibold text-zinc-900">{c.name}</p>
-                  {c.name === result.recommended_candidate && (
-                    <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                      ★ Top Pick
-                    </span>
-                  )}
-                </div>
+            {(result.candidates ?? []).map((c, idx) => {
+              const matchedApp = jobApplications.find(
+                (a) => selectedAppIds.includes(a.id) && getApplicantLabel(a).toLowerCase() === c.name.toLowerCase()
+              ) || jobApplications.find((a) => selectedAppIds.includes(a.id));
+              const appPath = matchedApp ? (matchedApp.public_id || matchedApp.id) : null;
 
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-500">Overall</span>
-                    <ScoreBadge score={c.overall_score} />
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-500">Technical</span>
-                    <ScoreBadge score={c.technical_score} />
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-zinc-500">Experience</span>
-                    <ScoreBadge score={c.experience_score} />
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-2">
-                  {(c.skills_matched ?? []).length > 0 && (
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-emerald-700">Matched Skills</p>
-                      <div className="flex flex-wrap gap-1">
-                        {(c.skills_matched ?? []).slice(0, 4).map((s) => (
-                          <span key={s} className="rounded-md bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700">
-                            {s}
+              return (
+                <div
+                  key={idx}
+                  className={`flex flex-col justify-between rounded-2xl border p-5 ${
+                    c.name === result.recommended_candidate
+                      ? 'border-emerald-200 bg-emerald-50/40'
+                      : 'border-zinc-200 bg-white'
+                  }`}
+                >
+                  <div>
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-zinc-900">{c.name}</p>
+                        {matchedApp && (
+                          <span className="mt-1 inline-block rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium capitalize text-zinc-600">
+                            {matchedApp.status}
                           </span>
-                        ))}
+                        )}
+                      </div>
+                      {c.name === result.recommended_candidate && (
+                        <span className="rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                          ★ Top Pick
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-500">Overall</span>
+                        <ScoreBadge score={c.overall_score} />
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-500">Technical</span>
+                        <ScoreBadge score={c.technical_score} />
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-zinc-500">Experience</span>
+                        <ScoreBadge score={c.experience_score} />
                       </div>
                     </div>
-                  )}
-                  {(c.skills_missing ?? []).length > 0 && (
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-red-600">Missing Skills</p>
-                      <div className="flex flex-wrap gap-1">
-                        {(c.skills_missing ?? []).slice(0, 3).map((s) => (
-                          <span key={s} className="rounded-md bg-red-50 border border-red-100 px-1.5 py-0.5 text-xs text-red-600">
-                            {s}
-                          </span>
-                        ))}
-                      </div>
+
+                    <div className="mt-3 space-y-2">
+                      {(c.skills_matched ?? []).length > 0 && (
+                        <div>
+                          <p className="mb-1 text-xs font-medium text-emerald-700">Matched Skills</p>
+                          <div className="flex flex-wrap gap-1">
+                            {(c.skills_matched ?? []).slice(0, 4).map((s) => (
+                              <span key={s} className="rounded-md bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700">
+                                {s}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {(c.skills_missing ?? []).length > 0 && (
+                        <div>
+                          <p className="mb-1 text-xs font-medium text-red-600">Missing Skills</p>
+                          <div className="flex flex-wrap gap-1">
+                            {(c.skills_missing ?? []).slice(0, 3).map((s) => (
+                              <span key={s} className="rounded-md bg-red-50 border border-red-100 px-1.5 py-0.5 text-xs text-red-600">
+                                {s}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <p className="mt-3 text-xs text-zinc-600 leading-relaxed">{c.verdict}</p>
+                  </div>
+
+                  {matchedApp && selectedJob && (
+                    <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-200/80 pt-3">
+                      {onHandoff && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onHandoff('interview', selectedJob, matchedApp.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-purple-200 bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700 transition hover:bg-purple-100"
+                          >
+                            <Mic className="h-3 w-3" /> Prep Interview
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onHandoff('message', selectedJob, matchedApp.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100"
+                          >
+                            <MessageSquare className="h-3 w-3" /> Draft Message
+                          </button>
+                        </>
+                      )}
+                      {appPath && (
+                        <Link
+                          href={`/dashboard/company/applications/${appPath}`}
+                          className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                        >
+                          View <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      )}
                     </div>
                   )}
                 </div>
-
-                <p className="mt-3 text-xs text-zinc-600 leading-relaxed">{c.verdict}</p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -922,11 +996,23 @@ function CompareTab() {
 
 // ── Interview Tab ─────────────────────────────────────────────────────────────
 
-function InterviewTab() {
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-  const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
+function InterviewTab({
+  handoff,
+}: {
+  handoff?: { job: Job; appId: number; nonce: number } | null;
+}) {
+  const [selectedJob, setSelectedJob] = useState<Job | null>(handoff?.job ?? null);
+  const [selectedAppIds, setSelectedAppIds] = useState<number[]>(handoff ? [handoff.appId] : []);
   const [result, setResult] = useState<InterviewQuestionsResult | null>(null);
   const questionsMutation = useInterviewQuestions();
+
+  useEffect(() => {
+    if (handoff) {
+      setSelectedJob(handoff.job);
+      setSelectedAppIds([handoff.appId]);
+      setResult(null);
+    }
+  }, [handoff]);
 
   const { data: jobsData } = useMyJobs();
   const { data: appsData } = useCompanyApplications();
@@ -1000,6 +1086,10 @@ function InterviewTab() {
             />
           </div>
 
+          <SelectedApplicantBar
+            application={jobApplications.find((a) => a.id === selectedAppIds[0])}
+          />
+
           <div className="flex justify-end pt-1">
             <button
               onClick={handleGenerate}
@@ -1019,16 +1109,30 @@ function InterviewTab() {
 
       {result && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="font-semibold text-zinc-900">{result.candidate_name}</p>
               <p className="text-xs text-zinc-500">for {result.job_title}</p>
             </div>
-            {result.ai_enhanced && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
-                <Sparkles className="h-3 w-3" /> AI Enhanced
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              <CopyButton
+                text={[
+                  `Interview Guide: ${result.candidate_name} (${result.job_title})`,
+                  '',
+                  ...(result.questions ?? []).map(
+                    (q, i) => `Q${i + 1} [${q.category}]: ${q.question}${q.rationale ? `\n  Rationale: ${q.rationale}` : ''}`
+                  ),
+                  ...((result.interview_tips ?? []).length > 0
+                    ? ['', 'Interview Tips:', ...(result.interview_tips ?? []).map((t) => `- ${t}`)]
+                    : []),
+                ].join('\n')}
+              />
+              {result.ai_enhanced && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                  <Sparkles className="h-3 w-3" /> AI Enhanced
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -1080,13 +1184,26 @@ const MESSAGE_TYPES = [
   { value: 'offer', label: 'Job Offer' },
 ];
 
-function MessageTab() {
-  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
-  const [selectedAppIds, setSelectedAppIds] = useState<number[]>([]);
+function MessageTab({
+  handoff,
+}: {
+  handoff?: { job: Job; appId: number; nonce: number } | null;
+}) {
+  const [selectedJob, setSelectedJob] = useState<Job | null>(handoff?.job ?? null);
+  const [selectedAppIds, setSelectedAppIds] = useState<number[]>(handoff ? [handoff.appId] : []);
   const [msgType, setMsgType] = useState('interview_invite');
   const [extraDetails, setExtraDetails] = useState('');
   const [result, setResult] = useState<DraftMessageResult | null>(null);
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (handoff) {
+      setSelectedJob(handoff.job);
+      setSelectedAppIds([handoff.appId]);
+      setResult(null);
+      setSent(false);
+    }
+  }, [handoff]);
   const draftMutation = useDraftMessage();
   const sendMutation = useSendDraftMessage();
 
@@ -1192,6 +1309,10 @@ function MessageTab() {
             </div>
           </div>
 
+          <SelectedApplicantBar
+            application={jobApplications.find((a) => a.id === selectedAppIds[0])}
+          />
+
           <div>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-700">
               Additional Details (optional)
@@ -1278,6 +1399,12 @@ function MessageTab() {
 
 export function RecruiterCopilot() {
   const [activeTab, setActiveTab] = useState<Tab>('search');
+  const [handoff, setHandoff] = useState<{ job: Job; appId: number; nonce: number } | null>(null);
+
+  const handleHandoff = (tab: 'interview' | 'message', job: Job, appId: number) => {
+    setHandoff({ job, appId, nonce: Date.now() });
+    setActiveTab(tab);
+  };
 
   return (
     <div className="space-y-8 pb-12">
@@ -1327,9 +1454,9 @@ export function RecruiterCopilot() {
       {/* Tab Content */}
       <div>
         {activeTab === 'search' && <SearchTab />}
-        {activeTab === 'compare' && <CompareTab />}
-        {activeTab === 'interview' && <InterviewTab />}
-        {activeTab === 'message' && <MessageTab />}
+        {activeTab === 'compare' && <CompareTab onHandoff={handleHandoff} />}
+        {activeTab === 'interview' && <InterviewTab handoff={handoff} />}
+        {activeTab === 'message' && <MessageTab handoff={handoff} />}
       </div>
     </div>
   );
