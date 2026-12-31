@@ -69,6 +69,15 @@ function notificationHref(item: ActivityLog, role?: string): string | null {
       if (jobPath) return `/dashboard/company/applications?job=${jobPath}`;
       return '/dashboard/company/applications';
     }
+    if (item.action === 'copilot_candidates_compared') {
+      if (jobPath) return `/dashboard/company/applications?job=${jobPath}`;
+      return '/dashboard/company/copilot';
+    }
+    if (item.action === 'copilot_interview_prep' || item.action === 'copilot_message_drafted') {
+      if (applicationPath) return `/dashboard/company/applications/${applicationPath}`;
+      return '/dashboard/company/copilot';
+    }
+    if (item.action === 'copilot_message_sent') return '/dashboard/messages';
     if (item.action === 'direct_message_received') return '/dashboard/messages';
     if (item.category === 'support') return '/dashboard/company';
     if (item.category === 'profile') return '/profile';
@@ -120,6 +129,18 @@ function notificationSubtitle(item: ActivityLog, role?: string, username?: strin
     if (item.action === 'application_withdrawn') {
       return [developerName && `Withdrawn · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'Application withdrawn';
     }
+    if (item.action === 'copilot_candidates_compared') {
+      return [jobTitle, 'AI Copilot comparison'].filter(Boolean).join(' · ') || 'AI Copilot comparison';
+    }
+    if (item.action === 'copilot_interview_prep') {
+      return [developerName && `Interview Prep · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'AI Interview Prep';
+    }
+    if (item.action === 'copilot_message_drafted') {
+      return [developerName && `Draft · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'AI Draft Message';
+    }
+    if (item.action === 'copilot_message_sent') {
+      return [developerName && `Sent · ${developerName}`, jobTitle].filter(Boolean).join(' · ') || 'Candidate message sent';
+    }
     if (item.action === 'direct_message_received') return 'Direct message';
     if (item.category === 'security') return 'Account security';
     if (item.category === 'support') return 'Support';
@@ -161,6 +182,14 @@ function CategoryIcon({ item }: { item: ActivityLog }) {
   if (item.action === 'candidate_applied') return <UserPlus className={className} />;
   if (item.action === 'company_job_updated' || item.action === 'company_job_deleted') {
     return <Briefcase className={className} />;
+  }
+  if (
+    item.action === 'copilot_candidates_compared' ||
+    item.action === 'copilot_interview_prep' ||
+    item.action === 'copilot_message_drafted' ||
+    item.action === 'copilot_message_sent'
+  ) {
+    return <Sparkles className="h-4 w-4 text-purple-600" />;
   }
   if (item.action === 'direct_message_received') return <MessageSquare className={className} />;
   if (item.action === 'company_gallery_updated' || item.metadata?.field === 'company_photos') {
