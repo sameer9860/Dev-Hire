@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { toast } from 'sonner';
 
@@ -112,10 +112,15 @@ export function useCandidateSummary() {
 // ── Compare Hook ──────────────────────────────────────────────────────────────
 
 export function useCopilotCompare() {
+  const queryClient = useQueryClient();
   return useMutation<ComparisonResult, Error, { application_ids: number[]; job_id?: number }>({
     mutationFn: async (payload) => {
       const { data } = await api.post('/copilot/compare/', payload);
       return data;
+    },
+    onSuccess: (data) => {
+      toast.success(`Compared ${data.candidates?.length ?? 0} candidates for ${data.job_title}`);
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Comparison failed.');
@@ -126,10 +131,15 @@ export function useCopilotCompare() {
 // ── Interview Questions Hook ──────────────────────────────────────────────────
 
 export function useInterviewQuestions() {
+  const queryClient = useQueryClient();
   return useMutation<InterviewQuestionsResult, Error, { application_id: number }>({
     mutationFn: async (payload) => {
       const { data } = await api.post('/copilot/interview-questions/', payload);
       return data;
+    },
+    onSuccess: (data) => {
+      toast.success(`Generated ${data.questions?.length ?? 0} interview questions for ${data.candidate_name}`);
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Failed to generate questions.');
@@ -145,6 +155,7 @@ export interface SendDraftResult {
 }
 
 export function useSendDraftMessage() {
+  const queryClient = useQueryClient();
   return useMutation<
     SendDraftResult,
     Error,
@@ -153,6 +164,9 @@ export function useSendDraftMessage() {
     mutationFn: async (payload) => {
       const { data } = await api.post('/copilot/send-draft/', payload);
       return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Failed to send message.');
@@ -163,6 +177,7 @@ export function useSendDraftMessage() {
 // ── Draft Message Hook ────────────────────────────────────────────────────────
 
 export function useDraftMessage() {
+  const queryClient = useQueryClient();
   return useMutation<
     DraftMessageResult,
     Error,
@@ -171,6 +186,10 @@ export function useDraftMessage() {
     mutationFn: async (payload) => {
       const { data } = await api.post('/copilot/draft-message/', payload);
       return data;
+    },
+    onSuccess: () => {
+      toast.success('Draft message ready!');
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Failed to draft message.');
