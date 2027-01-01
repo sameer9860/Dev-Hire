@@ -111,8 +111,8 @@ const FOOTER_LINKS = {
   ],
   Resources: [
     { label: "FAQs", href: "#faqs" },
-    { label: "Privacy Policy", href: "/privacy" },
-    { label: "Terms of Service", href: "/terms" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+    { label: "Terms of Service", href: "/terms-and-conditions" },
   ],
 };
 
