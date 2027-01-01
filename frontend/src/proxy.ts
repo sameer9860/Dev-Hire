@@ -40,6 +40,8 @@ export const config = {
     '/settings',
     '/applications',
     '/bookmarks',
+    '/privacy-policy',
+    '/terms-and-conditions',
     '/login',
     '/register',
     '/register/:path*',
