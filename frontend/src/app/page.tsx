@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useMe } from "@/hooks/useAuth";
-import { FaGithub, FaXTwitter, FaLinkedinIn } from "react-icons/fa6";
+import { FaGithub, FaLinkedinIn } from "react-icons/fa6";
 import { MdEmail } from "react-icons/md";
 import {
   Briefcase,
@@ -89,7 +89,6 @@ const FAQS = [
 
 const SOCIAL_LINKS = [
   { icon: FaGithub, label: "GitHub", href: "https://github.com/sameer9860" },
-  { icon: FaXTwitter, label: "Twitter / X", href: "#" },
   {
     icon: FaLinkedinIn,
     label: "LinkedIn",
@@ -99,20 +98,18 @@ const SOCIAL_LINKS = [
 ];
 
 const FOOTER_LINKS = {
-  Product: [
+  "For Candidates": [
     { label: "Browse Jobs", href: "/jobs" },
-    { label: "Create Account", href: "/register" },
-    { label: "Sign In", href: "/login" },
+    { label: "Create Developer Account", href: "/register/developer" },
   ],
-  Company: [
-    { label: "About Us", href: "/about" },
-    { label: "Contact", href: "/contact" },
-    { label: "Careers", href: "/careers" },
+  "For Employers": [
+    { label: "Become an Employer", href: "/register/company" },
   ],
-  Resources: [
+  "Helpful Resources": [
     { label: "FAQs", href: "#faqs" },
+    { label: "Contact Us", href: "/contact" },
     { label: "Privacy Policy", href: "/privacy-policy" },
-    { label: "Terms of Service", href: "/terms-and-conditions" },
+    { label: "Terms of Use", href: "/terms-and-conditions" },
   ],
 };
 
@@ -418,7 +415,7 @@ export default function HomePage() {
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-white"
+                    className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-800 text-zinc-400 transition-colors hover:border-zinc-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     <Icon className="h-4 w-4" />
                   </a>
@@ -429,21 +426,24 @@ export default function HomePage() {
             {/* Link columns */}
             {Object.entries(FOOTER_LINKS).map(([heading, links]) => (
               <div key={heading}>
-                <h3 className="mb-4 text-sm font-semibold text-white">
+                <h3 id={`footer-${heading.toLowerCase().replaceAll(" ", "-")}`} className="mb-4 text-sm font-semibold text-white">
                   {heading}
                 </h3>
-                <ul className="space-y-3">
+                <nav aria-labelledby={`footer-${heading.toLowerCase().replaceAll(" ", "-")}`}>
+                  <ul className="space-y-3">
                   {links.map((link) => (
                     <li key={link.label}>
                       <Link
                         href={link.href}
-                        className="text-sm text-zinc-400 transition-colors hover:text-white"
+                        className="text-sm text-zinc-400 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        {...(link.href.startsWith("#") ? { "aria-label": `Go to ${link.label}` } : {})}
                       >
                         {link.label}
                       </Link>
                     </li>
                   ))}
-                </ul>
+                  </ul>
+                </nav>
               </div>
             ))}
           </div>
