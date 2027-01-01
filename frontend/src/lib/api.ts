@@ -26,6 +26,8 @@ function isPublicPath(pathname: string): boolean {
     pathname.startsWith('/reset-password') ||
     pathname.startsWith('/jobs') ||
     pathname.startsWith('/contact') ||
+    pathname.startsWith('/privacy-policy') ||
+    pathname.startsWith('/terms-and-conditions') ||
     pathname.startsWith('/profile/')
   );
 }
