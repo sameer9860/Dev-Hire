@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar';
 import AppShell from '@/components/AppShell';
 import { OnboardingGuard } from '@/components/OnboardingGuard';
 import { OfflineOverlay } from '@/components/errors/OfflineOverlay';
+import PublicFooter from '@/components/PublicFooter';
 import { Toaster, toast } from 'sonner';
 
 export default function Providers({ children }: { children: React.ReactNode }) {
@@ -24,6 +25,12 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     pathname.startsWith('/register/') ||
     pathname.startsWith('/auth/callback');
   const isHomePage = pathname === '/';
+  const isPublicBrowsingRoute =
+    pathname === '/jobs' ||
+    (pathname.startsWith('/jobs/') && pathname !== '/jobs/post') ||
+    pathname === '/contact' ||
+    pathname === '/privacy-policy' ||
+    pathname === '/terms-and-conditions';
 
   useEffect(() => {
     const handleOnline = () => {
@@ -65,6 +72,13 @@ export default function Providers({ children }: { children: React.ReactNode }) {
         <>
           <Navbar />
           {children}
+          <PublicFooter />
+        </>
+      ) : isPublicBrowsingRoute ? (
+        <>
+          <Navbar />
+          {children}
+          <PublicFooter />
         </>
       ) : (
         <OnboardingGuard appShell={(content) => <AppShell>{content}</AppShell>}>
