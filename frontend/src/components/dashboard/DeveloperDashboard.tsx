@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ProfileIncompleteBanner } from '@/components/dashboard/ProfileIncompleteBanner';
+import { DashboardWelcomeHeader } from '@/components/dashboard/DashboardWelcomeHeader';
 
 
 const JOB_TYPE_LABELS: Record<string, string> = {
@@ -103,17 +104,12 @@ export function DeveloperDashboard() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-400">
-          Candidate home
-        </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-900">
-          Welcome back, {displayName(user?.username)}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-500 sm:text-base">
-          Keep your profile strong, and move toward the opportunities that fit you best.
-        </p>
-      </div>
+      <DashboardWelcomeHeader
+        label="Candidate home"
+        username={user?.username}
+        description="Keep your profile strong, and move toward the opportunities that fit you best."
+        loading={userLoading}
+      />
 
       <ProfileIncompleteBanner user={user} />
 
