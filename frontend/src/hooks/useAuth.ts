@@ -51,7 +51,10 @@ export function useLogin() {
       
       const username = data?.username || variables?.username;
       toast.success(username ? `Welcome back, ${username}! Signed in successfully.` : "Welcome back! Signed in successfully.");
-      router.push('/jobs');
+      const next = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('next')
+        : null;
+      router.push(next && next.startsWith('/') && !next.startsWith('//') ? next : '/jobs');
     },
     onError: (error: any) => {
       const responseData = error.response?.data;
