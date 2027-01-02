@@ -223,7 +223,8 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
                   type="button"
                   onClick={() => {
                     if (!isLoggedIn) {
-                      router.push('/login');
+                      const next = window.location.pathname + window.location.search;
+                      router.push(`/login?next=${encodeURIComponent(next)}`);
                       return;
                     }
                     toggleBookmark.mutate({ jobId: job.id, saved: isSaved });
@@ -254,7 +255,11 @@ export function JobDetailClient({ jobId, showFullPageLink = false }: { jobId: nu
               ) : !isCompany ? (
                 <button
                   onClick={() => {
-                    if (!isLoggedIn) { router.push('/login'); return; }
+                    if (!isLoggedIn) {
+                      const next = window.location.pathname + window.location.search;
+                      router.push(`/login?next=${encodeURIComponent(next)}`);
+                      return;
+                    }
                     if (!isDeveloper) return;
                     setShowModal(true);
                   }}
