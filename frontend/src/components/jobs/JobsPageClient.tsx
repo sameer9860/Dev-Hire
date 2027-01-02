@@ -219,7 +219,7 @@ function JobsContent() {
               <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Tech Jobs</h1>
               <p className="text-gray-600 text-sm mt-0.5">Find your next opportunity</p>
             </div>
-            {!isDeveloper && (
+            {mounted && user && !isDeveloper && (
               <Link href="/jobs/post">
                 <Button className="bg-blue-600 hover:bg-blue-700 text-white">Post a Job</Button>
               </Link>
