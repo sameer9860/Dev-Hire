@@ -93,6 +93,16 @@ export default function Navbar() {
                   <Briefcase className="h-4 w-4" />
                   Find Jobs
                 </Link>
+                <Link
+                  href="/contact"
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 ${
+                    pathname === '/contact'
+                      ? 'bg-zinc-50 font-semibold text-zinc-950 shadow-xs'
+                      : 'text-zinc-500 hover:bg-zinc-50/50 hover:text-zinc-900'
+                  }`}
+                >
+                  Contact Us
+                </Link>
               </div>
             )}
           </div>
@@ -229,6 +239,12 @@ export default function Navbar() {
               className="block rounded-lg px-4 py-2.5 text-base font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
             >
               Find Jobs
+            </Link>
+            <Link
+              href="/contact"
+              className="block rounded-lg px-4 py-2.5 text-base font-medium text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+            >
+              Contact Us
             </Link>
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-zinc-100 px-4 pt-4">
               <Link
