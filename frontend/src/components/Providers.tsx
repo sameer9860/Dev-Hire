@@ -9,15 +9,12 @@ import { OnboardingGuard } from '@/components/OnboardingGuard';
 import { OfflineOverlay } from '@/components/errors/OfflineOverlay';
 import PublicFooter from '@/components/PublicFooter';
 import { Toaster, toast } from 'sonner';
+import { useMe } from '@/hooks/useAuth';
 
-export default function Providers({ children }: { children: React.ReactNode }) {
+function ProvidersContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { data: user, isLoading: isUserLoading } = useMe();
   const [isOffline, setIsOffline] = useState(false);
-  const [queryClient] = useState(() => new QueryClient({
-    defaultOptions: {
-      queries: { staleTime: 1000 * 60 * 5 },
-    },
-  }));
 
   const isAuthRoute =
     pathname === '/login' ||
@@ -28,7 +25,8 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   const isPublicBrowsingRoute =
     pathname === '/jobs' ||
     (pathname.startsWith('/jobs/') && pathname !== '/jobs/post') ||
-    pathname === '/contact' ||
+    pathname === '/contact';
+  const isAlwaysPublicRoute =
     pathname === '/privacy-policy' ||
     pathname === '/terms-and-conditions';
 
@@ -65,7 +63,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <>
       {isAuthRoute ? (
         children
       ) : isHomePage ? (
@@ -74,12 +72,22 @@ export default function Providers({ children }: { children: React.ReactNode }) {
           {children}
           <PublicFooter />
         </>
-      ) : isPublicBrowsingRoute ? (
+      ) : isAlwaysPublicRoute ? (
         <>
           <Navbar />
           {children}
           <PublicFooter />
         </>
+      ) : isPublicBrowsingRoute && (isUserLoading || !user) ? (
+        <>
+          <Navbar />
+          {children}
+          <PublicFooter />
+        </>
+      ) : isPublicBrowsingRoute && user ? (
+        <OnboardingGuard appShell={(content) => <AppShell>{content}</AppShell>}>
+          {children}
+        </OnboardingGuard>
       ) : (
         <OnboardingGuard appShell={(content) => <AppShell>{content}</AppShell>}>
           {children}
@@ -87,6 +95,20 @@ export default function Providers({ children }: { children: React.ReactNode }) {
       )}
       {isOffline && <OfflineOverlay onRetry={handleRetry} />}
       <Toaster richColors closeButton position="top-center" />
+    </>
+  );
+}
+
+export default function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 1000 * 60 * 5 },
+    },
+  }));
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ProvidersContent>{children}</ProvidersContent>
     </QueryClientProvider>
   );
 }
